@@ -1,6 +1,7 @@
 import numpy as np
 from sklearn.cluster import KMeans
 
+from src.clustering.evaluate_internal import evaluate_internal
 from src.clustering.preprocessing import prepare_clustering_data
 
 
@@ -15,12 +16,7 @@ def run_baseline_kmeans(k: int = 3, random_state: int = 42, n_init: int = 10):
     )
     labels = model.fit_predict(X_proc)
 
-    counts = np.bincount(labels, minlength=k)
-    shares = counts / len(X_proc)
-
-    print(f"Baseline K-Means (K={k}) | Inertia: {model.inertia_:.2f}")
-    for cluster_id in range(k):
-        print(f"  Cluster {cluster_id}: {counts[cluster_id]} rows ({shares[cluster_id]:.1%})")
+    evaluate_internal(X_proc, labels, model_name=f"K-Means Baseline (K={k})")
 
     summary = (
         df.assign(cluster=labels)
