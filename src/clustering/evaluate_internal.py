@@ -1,5 +1,32 @@
+from pathlib import Path
 import numpy as np
+import pandas as pd
 from sklearn.metrics import davies_bouldin_score, silhouette_score
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_COMPARISON_PATH = PROJECT_ROOT / "outputs" / "clustering_comparison.csv"
+
+
+def upsert_comparison_row(
+    metrics: dict,
+    csv_path: Path = DEFAULT_COMPARISON_PATH,
+) -> pd.DataFrame:
+    """
+    Inserts or updates a single model row (keyed by 'model') in
+    outputs/clustering_comparison.csv without duplicating entries across re-runs.
+    """
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    new_row = pd.DataFrame([metrics])
+
+    if csv_path.exists():
+        df_existing = pd.read_csv(csv_path)
+        df_existing = df_existing[df_existing["model"] != metrics["model"]]
+        df_updated = pd.concat([df_existing, new_row], ignore_index=True)
+    else:
+        df_updated = new_row
+
+    df_updated.to_csv(csv_path, index=False)
+    return df_updated
 
 
 def evaluate_internal(
@@ -9,6 +36,7 @@ def evaluate_internal(
     sil_sample_size: int = 10000,
     random_state: int = 42,
     verbose: bool = True,
+    save_to_csv: bool = False,
 ) -> dict:
     """
     Layer 1 unsupervised geometric evaluation (strictly label-free & model-agnostic).
@@ -43,7 +71,7 @@ def evaluate_internal(
         print(f"  Cluster Shares                     : {shares_str}")
         print(f"  Min/Max Size Ratio                 : {min_max_ratio:.4f}")
 
-    return {
+    metrics = {
         "model": model_name,
         "n_clusters": int(n_clusters),
         "silhouette": round(sil, 4),
@@ -53,3 +81,8 @@ def evaluate_internal(
         "max_cluster_pct": round(float(shares.max() * 100), 2),
         "cluster_shares": shares_str,
     }
+
+    if save_to_csv:
+        upsert_comparison_row(metrics)
+
+    return metrics

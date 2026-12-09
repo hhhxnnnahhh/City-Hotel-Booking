@@ -16,7 +16,7 @@ def run_baseline_kmeans(k: int = 3, random_state: int = 42, n_init: int = 10):
     )
     labels = model.fit_predict(X_proc)
 
-    evaluate_internal(X_proc, labels, model_name=f"K-Means Baseline (K={k})")
+    evaluate_internal(X_proc, labels, model_name=f"K-Means Baseline (K={k})", save_to_csv=True)
 
     summary = (
         df.assign(cluster=labels)
