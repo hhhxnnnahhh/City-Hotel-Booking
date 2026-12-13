@@ -14,15 +14,16 @@ DEFAULT_ARTIFACT_PATH = PROJECT_ROOT / "artifacts" / "gmm_baseline.joblib"
 def run_baseline_gmm(
     X_proc: np.ndarray,
     df: pd.DataFrame | None = None,
-    n_components: int = 3,
-    covariance_type: str = "full",
+    n_components: int = 4,
+    covariance_type: str = "diag",
     random_state: int = 42,
     save_to_csv: bool = False,
     save_artifact: bool = False,
+    save_pca_plot: bool = False,
     artifact_path: str | Path = DEFAULT_ARTIFACT_PATH,
 ) -> tuple[GaussianMixture, np.ndarray, dict]:
     """
-    Runs untuned Baseline Gaussian Mixture Model (K=3, covariance_type='full'),
+    Runs untuned Baseline Gaussian Mixture Model (K=4, covariance_type='diag'),
     evaluates it with Layer 1 internal metrics, and optionally saves the fitted
     model artifact to disk.
     """
@@ -47,6 +48,7 @@ def run_baseline_gmm(
         random_state=random_state,
         verbose=True,
         save_to_csv=save_to_csv,
+        save_pca_plot=save_pca_plot,
     )
 
     # GMM-specific probabilistic check
@@ -71,9 +73,10 @@ if __name__ == "__main__":
     run_baseline_gmm(
         X_proc,
         df=df,
-        n_components=3,
-        covariance_type="full",
+        n_components=7,
+        covariance_type="diag",
         random_state=42,
         save_to_csv=False,
         save_artifact=False,
+        save_pca_plot=False,
     )
