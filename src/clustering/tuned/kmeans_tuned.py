@@ -6,6 +6,8 @@ from sklearn.cluster import KMeans
 
 from src.clustering.evaluate_internal import evaluate_internal
 from src.clustering.preprocessing import prepare_clustering_data
+from src.clustering.preprocessing2 import prepare_clustering_data2
+from src.clustering.preprocessing_nodup import prepare_clustering_data_NODUP
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ARTIFACT_PATH = PROJECT_ROOT / "artifacts" / "kmeans_tuned.joblib"
@@ -33,6 +35,7 @@ def run_tuned_kmeans(
     random_state: int = 42,
     save_to_csv: bool = True,
     save_artifact: bool = False,
+    save_pca_plot: bool =False,
     artifact_path: str | Path = DEFAULT_ARTIFACT_PATH,
 ):
     if n_init_choices is None:
@@ -41,8 +44,12 @@ def run_tuned_kmeans(
     optuna.logging.set_verbosity(optuna.logging.WARNING)
 
     # Load and preprocess data once before running trials
-    df, X_proc, _, _ = prepare_clustering_data(save_artifact=False)
-
+    #df, X_proc, _, _ = prepare_clustering_data(save_artifact=False)
+    # prep_tag = "preprocessingmain"
+    df, X_proc, _, _ = prepare_clustering_data2(save_artifact=False)
+    prep_tag = "preprocessing2"
+    #df, X_proc, _, _ = prepare_clustering_data_NODUP(save_artifact=False)
+    #prep_tag = "NODUP"
     def objective(trial: optuna.trial.Trial) -> tuple[float, float]:
         k = trial.suggest_int("n_clusters", k_min, k_max)
         n_init = trial.suggest_categorical("n_init", n_init_choices)
@@ -116,11 +123,11 @@ def run_tuned_kmeans(
     evaluate_internal(
         X_proc,
         best_labels,
-        model_name=f"K-Means Tuned (K={best_k})",
+        model_name=f"K-Means Tuned [{prep_tag}] (K={best_k})",
         random_state=random_state,
         verbose=True,
         save_to_csv=save_to_csv,
-        save_pca_plot=False,
+        save_pca_plot=save_pca_plot,
     )
 
     summary = (
@@ -136,4 +143,4 @@ def run_tuned_kmeans(
 
 
 if __name__ == "__main__":
-    run_tuned_kmeans()
+    run_tuned_kmeans(save_to_csv=True,save_pca_plot=True)
