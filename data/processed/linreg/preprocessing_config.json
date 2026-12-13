@@ -1,0 +1,35 @@
+{
+  "seed": 42,
+  "prediction_point": "booking_creation",
+  "target_transform_linear_family": "sqrt",
+  "num_log": [
+    "LeadTime",
+    "total_nights"
+  ],
+  "num_raw": [
+    "Adults",
+    "Children",
+    "Babies",
+    "ArrivalDateYear"
+  ],
+  "binary": [
+    "IsRepeatedGuest",
+    "has_previous_cancellations",
+    "has_company"
+  ],
+  "cat": [
+    "arrival_month",
+    "arrival_dow",
+    "Meal",
+    "Country",
+    "MarketSegment",
+    "DistributionChannel",
+    "ReservedRoomType",
+    "DepositType",
+    "CustomerType",
+    "Agent"
+  ],
+  "ohe_min_frequency": 100,
+  "cv": "GroupKFold(5) on train, groups = identical-row sets",
+  "rows_dropped_zero_adr_non_complementary": 325
+}

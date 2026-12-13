@@ -1,0 +1,17 @@
+column(s),decision,reason
+LeadTime,KEEP,days between booking entry and arrival: defined at creation
+"ArrivalDateYear, arrival_month, arrival_dow",KEEP,planned arrival date
+total_nights,KEEP,planned stay length (weekend + week nights as booked)
+"Adults, Children, Babies",KEEP,party size as booked
+"Meal, Country, MarketSegment, DistributionChannel, ReservedRoomType, DepositType, CustomerType, Agent",KEEP,chosen when the booking is made
+"IsRepeatedGuest, has_previous_cancellations",KEEP,guest history before this booking
+has_company,KEEP,"booking made through a company: known at creation (company ids are dropped: 95% None, 202 levels)"
+"ReservationStatus, ReservationStatusDate, IsCanceled",DROP - outcome,"final result of the booking, only known afterwards"
+"AssignedRoomType, room_changed",DROP - after creation,room is assigned at check-in; never happens for cancelled bookings
+"BookingChanges, has_booking_changes",DROP - after creation,amendments made after the booking was created
+TotalOfSpecialRequests,DROP - accumulates,grows over the booking's life (mean 0.74 not-cancelled vs 0.28 cancelled)
+"RequiredCarParkingSpaces, requires_parking",DROP - accumulates,"requested during the booking's life, like special requests"
+"DaysInWaitingList, has_waiting_list, waiting_lead_ratio",DROP - after creation,"waiting list is resolved at confirmation, not at creation"
+"total_guests, has_children, StaysIn*Nights, has_history, has_past_stays, Previous* counts, has_agent",DROP - redundant,exact or near combinations of kept columns
+"ArrivalDateWeekNumber, ArrivalDateMonth (text), ArrivalDateDayOfMonth, arrival_date",DROP - redundant,covered by arrival_month / arrival_dow / year
+Company ids,DROP - replaced,replaced by the has_company flag
