@@ -8,6 +8,8 @@ from src.clustering.evaluate_internal import evaluate_internal
 from src.clustering.preprocessing import prepare_clustering_data
 from src.clustering.preprocessing2 import prepare_clustering_data2
 from src.clustering.preprocessing_nodup import prepare_clustering_data_NODUP
+from src.clustering.preprocessing_pca import prepare_clustering_data_pca
+from src.clustering.preprocessing3 import prepare_clustering_data3
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ARTIFACT_PATH = PROJECT_ROOT / "artifacts" / "kmeans_tuned.joblib"
@@ -28,8 +30,8 @@ def _select_default_pareto_trial(best_trials: list[optuna.trial.FrozenTrial], mi
 
 
 def run_tuned_kmeans(
-    k_min: int = 2,
-    k_max: int = 8,
+    k_min: int = 3,
+    k_max: int = 5,
     n_init_choices: list[int] | None = None,
     n_trials: int = 21,
     random_state: int = 42,
@@ -46,10 +48,15 @@ def run_tuned_kmeans(
     # Load and preprocess data once before running trials
     #df, X_proc, _, _ = prepare_clustering_data(save_artifact=False)
     # prep_tag = "preprocessingmain"
-    df, X_proc, _, _ = prepare_clustering_data2(save_artifact=False)
-    prep_tag = "preprocessing2"
+    #df, X_proc, _, _ = prepare_clustering_data2(save_artifact=False)
+    #prep_tag = "preprocessing2"
     #df, X_proc, _, _ = prepare_clustering_data_NODUP(save_artifact=False)
     #prep_tag = "NODUP"
+    #df, X_proc, _, _ = prepare_clustering_data_pca(save_artifact=False)
+    #prep_tag = "with_pca"
+    df, X_proc, _, _ = prepare_clustering_data3(save_artifact=False)
+    prep_tag = "preprocessing3"
+
     def objective(trial: optuna.trial.Trial) -> tuple[float, float]:
         k = trial.suggest_int("n_clusters", k_min, k_max)
         n_init = trial.suggest_categorical("n_init", n_init_choices)

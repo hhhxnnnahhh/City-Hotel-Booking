@@ -43,7 +43,7 @@ def build_preprocessor() -> ColumnTransformer:
         transformers=[
             ("skewed", skewed_pipe, SKEWED_COLS),
             ("numeric", StandardScaler(), NUMERIC_COLS),
-            ("binary", StandardScaler(), BINARY_COLS),
+            ("binary", "passthrough", BINARY_COLS),
             ("categorical", OneHotEncoder(drop=None, handle_unknown="ignore", sparse_output=False), CATEGORICAL_COLS),
         ],
         remainder="drop",
