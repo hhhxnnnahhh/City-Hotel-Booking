@@ -1,0 +1,26 @@
+{
+  "records": [
+    {
+      "LeadTime": 35,
+      "StaysInWeekendNights": 1,
+      "StaysInWeekNights": 4,
+      "Adults": 2,
+      "Children": 0,
+      "Babies": 0,
+      "ArrivalDateYear": 2016,
+      "ArrivalDateMonth": "July",
+      "ArrivalDateDayOfMonth": 15,
+      "IsRepeatedGuest": 0,
+      "PreviousCancellations": 0,
+      "Company": "None",
+      "Meal": "BB",
+      "Country": "PRT",
+      "MarketSegment": "Online TA",
+      "DistributionChannel": "TA/TO",
+      "ReservedRoomType": "A",
+      "DepositType": "No Deposit",
+      "CustomerType": "Transient",
+      "Agent": "240"
+    }
+  ]
+}
