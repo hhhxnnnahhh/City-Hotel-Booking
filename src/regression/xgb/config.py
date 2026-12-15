@@ -1,0 +1,288 @@
+"""Configuration, constants and paths for the XGBoost ADR regression package."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Optional
+
+SEED = 42
+N_SPLITS = 5
+N_ITER_DEFAULT = 40
+
+TARGET_COLUMN = "ADR"
+GROUP_COLUMN = "dup_group"
+
+ALLOWED_ARRIVAL_YEAR_MIN = 2015
+ALLOWED_ARRIVAL_YEAR_MAX = 2017
+
+# Output format of arrival_dow when it is derived from year/month/day.
+# "name" -> "Monday".."Sunday"; "int" -> 0 (Monday) .. 6 (Sunday).
+ARRIVAL_DOW_FORMAT = "name"
+
+STRING_COLUMNS: tuple[str, ...] = ("arrival_month", "arrival_dow", "Agent")
+
+FEATURE_SPECS: tuple[dict[str, str], ...] = (
+    {"feature": "LeadTime", "type": "numeric",
+     "note": "Days between booking creation and arrival; known when the booking is created."},
+    {"feature": "total_nights", "type": "numeric",
+     "note": "StaysInWeekendNights + StaysInWeekNights; the requested stay length is known at booking creation."},
+    {"feature": "Adults", "type": "numeric",
+     "note": "Number of adults on the booking; known at booking creation."},
+    {"feature": "Children", "type": "numeric",
+     "note": "Number of children on the booking; known at booking creation."},
+    {"feature": "Babies", "type": "numeric",
+     "note": "Number of babies on the booking; known at booking creation."},
+    {"feature": "ArrivalDateYear", "type": "numeric",
+     "note": "Arrival year; the arrival date is chosen at booking creation. Inference rejects years outside 2015-2017."},
+    {"feature": "IsRepeatedGuest", "type": "binary",
+     "note": "Repeated-guest flag from booking history; known at booking creation."},
+    {"feature": "has_previous_cancellations", "type": "binary",
+     "note": "PreviousCancellations > 0; previous bookings are known at booking creation."},
+    {"feature": "has_company", "type": "binary",
+     "note": "Company != 'None'; the company on the booking is known at booking creation."},
+    {"feature": "arrival_month", "type": "categorical",
+     "note": "Month name from ArrivalDateMonth; the arrival date is chosen at booking creation."},
+    {"feature": "arrival_dow", "type": "categorical",
+     "note": "Day of week of the arrival date (from year, month and day); chosen at booking creation."},
+    {"feature": "Meal", "type": "categorical",
+     "note": "Meal plan on the booking; known at booking creation."},
+    {"feature": "Country", "type": "categorical",
+     "note": "Guest country on the booking; known at booking creation."},
+    {"feature": "MarketSegment", "type": "categorical",
+     "note": "Market segment of the booking; known at booking creation."},
+    {"feature": "DistributionChannel", "type": "categorical",
+     "note": "Channel used to make the booking; known at booking creation."},
+    {"feature": "ReservedRoomType", "type": "categorical",
+     "note": "Room type requested; known at booking creation."},
+    {"feature": "DepositType", "type": "categorical",
+     "note": "Deposit type; set at booking creation."},
+    {"feature": "CustomerType", "type": "categorical",
+     "note": "Customer type of the booking; known at booking creation."},
+    {"feature": "Agent", "type": "categorical",
+     "note": "Travel agent identifier; known at booking creation."},
+)
+
+MODEL_FEATURES: tuple[str, ...] = tuple(spec["feature"] for spec in FEATURE_SPECS)
+FEATURE_TYPES: dict[str, str] = {spec["feature"]: spec["type"] for spec in FEATURE_SPECS}
+FEATURE_NOTES: dict[str, str] = {spec["feature"]: spec["note"] for spec in FEATURE_SPECS}
+
+# Search space for RandomizedSearchCV.
+# Keys use the "model__" prefix of the pipeline step name.
+# "low"/"high" show the sampling range. For randint the upper bound is exclusive.
+# uniform(low, high - low) matches the required uniform(0.6, 0.4) and uniform(0.5, 0.5).
+SEARCH_SPACE_SPEC: tuple[dict[str, Any], ...] = (
+    {"parameter": "model__n_estimators", "distribution": "randint", "low": 200, "high": 1000,
+     "note": "integers from 200 to 999 (upper bound is exclusive)"},
+    {"parameter": "model__learning_rate", "distribution": "loguniform", "low": 0.02, "high": 0.2,
+     "note": "log-uniform between 0.02 and 0.2"},
+    {"parameter": "model__max_depth", "distribution": "randint", "low": 3, "high": 11,
+     "note": "integers from 3 to 10 (upper bound is exclusive)"},
+    {"parameter": "model__min_child_weight", "distribution": "randint", "low": 1, "high": 11,
+     "note": "integers from 1 to 10 (upper bound is exclusive)"},
+    {"parameter": "model__subsample", "distribution": "uniform", "low": 0.6, "high": 1.0,
+     "note": "uniform(loc=0.6, scale=0.4)"},
+    {"parameter": "model__colsample_bytree", "distribution": "uniform", "low": 0.5, "high": 1.0,
+     "note": "uniform(loc=0.5, scale=0.5)"},
+    {"parameter": "model__reg_lambda", "distribution": "loguniform", "low": 0.1, "high": 10.0,
+     "note": "log-uniform between 0.1 and 10"},
+    {"parameter": "model__reg_alpha", "distribution": "loguniform", "low": 0.001, "high": 1.0,
+     "note": "log-uniform between 0.001 and 1"},
+)
+
+EXAMPLE_RECORDS: tuple[dict[str, Any], ...] = (
+    {
+        "LeadTime": 35,
+        "StaysInWeekendNights": 1,
+        "StaysInWeekNights": 4,
+        "Adults": 2,
+        "Children": 0,
+        "Babies": 0,
+        "ArrivalDateYear": 2016,
+        "ArrivalDateMonth": "July",
+        "ArrivalDateDayOfMonth": 15,
+        "IsRepeatedGuest": 0,
+        "PreviousCancellations": 0,
+        "Company": "None",
+        "Meal": "BB",
+        "Country": "PRT",
+        "MarketSegment": "Online TA",
+        "DistributionChannel": "TA/TO",
+        "ReservedRoomType": "A",
+        "DepositType": "No Deposit",
+        "CustomerType": "Transient",
+        "Agent": "240.0",
+    },
+    {
+        "LeadTime": 3,
+        "StaysInWeekendNights": 2,
+        "StaysInWeekNights": 0,
+        "Adults": 1,
+        "Children": 0,
+        "Babies": 0,
+        "ArrivalDateYear": 2015,
+        "ArrivalDateMonth": "December",
+        "ArrivalDateDayOfMonth": 31,
+        "IsRepeatedGuest": 1,
+        "PreviousCancellations": 1,
+        "Company": "ExampleCompany",
+        "Meal": "HB",
+        "Country": "GBR",
+        "MarketSegment": "Direct",
+        "DistributionChannel": "Direct",
+        "ReservedRoomType": "A",
+        "DepositType": "No Deposit",
+        "CustomerType": "Transient",
+        "Agent": "9.0",
+    },
+)
+
+TABLE_DATA_CHECKS = "01_data_checks.csv"
+TABLE_FEATURE_INVENTORY = "02_feature_inventory.csv"
+TABLE_MODEL_CONFIGS = "03_model_configs.csv"
+TABLE_BASELINE_CV_FOLDS = "04_baseline_cv_folds.csv"
+TABLE_SEARCH_SPACE = "05_search_space.csv"
+TABLE_SEARCH_RESULTS = "06_search_results.csv"
+TABLE_TUNED_CV_FOLDS = "07_tuned_cv_folds.csv"
+TABLE_CV_COMPARISON = "08_cv_comparison.csv"
+TABLE_TEST_METRICS = "09_test_metrics.csv"
+TABLE_TIMINGS = "12_timings.csv"
+
+TABLES: tuple[str, ...] = (
+    TABLE_DATA_CHECKS,
+    TABLE_FEATURE_INVENTORY,
+    TABLE_MODEL_CONFIGS,
+    TABLE_BASELINE_CV_FOLDS,
+    TABLE_SEARCH_SPACE,
+    TABLE_SEARCH_RESULTS,
+    TABLE_TUNED_CV_FOLDS,
+    TABLE_CV_COMPARISON,
+    TABLE_TEST_METRICS,
+    TABLE_TIMINGS,
+)
+
+PREDICTIONS_TEST = "test_predictions.csv"
+PREDICTIONS_PREFIX = "predictions_"
+
+MARKER_RELATIVE_PATH = Path("data") / "processed" / "linreg" / "train_raw_features.csv"
+
+
+def find_project_root(start: Optional[Path] = None) -> Path:
+    """Search upward for the data marker and return the project root."""
+    candidates: list[Path] = []
+    if start is not None:
+        candidates.append(Path(start).resolve())
+    candidates.append(Path.cwd().resolve())
+    candidates.append(Path(__file__).resolve().parent)
+    for base in candidates:
+        for parent in (base, *base.parents):
+            if (parent / MARKER_RELATIVE_PATH).is_file():
+                return parent
+    raise FileNotFoundError(
+        "Could not find the project root. Searched upward for "
+        f"'{MARKER_RELATIVE_PATH.as_posix()}' from the current directory and the package location."
+    )
+
+
+@dataclass(frozen=True)
+class XgbPaths:
+    project_root: Path
+    data_dir: Path
+    artifacts_dir: Path
+    out_dir: Path
+
+    @property
+    def train_path(self) -> Path:
+        return self.data_dir / "train_raw_features.csv"
+
+    @property
+    def test_path(self) -> Path:
+        return self.data_dir / "test_raw_features.csv"
+
+    @property
+    def preprocessor_template_path(self) -> Path:
+        return self.data_dir / "preprocessor_tree.joblib"
+
+    @property
+    def preprocessing_config_path(self) -> Path:
+        return self.data_dir / "preprocessing_config.json"
+
+    @property
+    def column_decisions_path(self) -> Path:
+        return self.data_dir / "column_decisions.csv"
+
+    @property
+    def baseline_pipeline_path(self) -> Path:
+        return self.artifacts_dir / "baseline_pipeline.joblib"
+
+    @property
+    def tuned_pipeline_path(self) -> Path:
+        return self.artifacts_dir / "tuned_pipeline.joblib"
+
+    @property
+    def metadata_path(self) -> Path:
+        return self.artifacts_dir / "metadata.json"
+
+    @property
+    def tables_dir(self) -> Path:
+        return self.out_dir / "tables"
+
+    @property
+    def predictions_dir(self) -> Path:
+        return self.out_dir / "predictions"
+
+    @property
+    def figures_dir(self) -> Path:
+        return self.out_dir / "figures"
+
+    @property
+    def logs_dir(self) -> Path:
+        return self.out_dir / "logs"
+
+    @property
+    def run_manifest_path(self) -> Path:
+        return self.out_dir / "run_manifest.json"
+
+    def table(self, name: str) -> Path:
+        return self.tables_dir / name
+
+    def prediction_file(self, name: str) -> Path:
+        return self.predictions_dir / name
+
+
+def _resolve_path(value: Optional[Any], default: Path, project_root: Path) -> Path:
+    if value is None:
+        return default
+    path = Path(value)
+    if not path.is_absolute():
+        path = project_root / path
+    return path.resolve()
+
+
+def make_paths(
+    data_dir: Optional[Any] = None,
+    artifacts_dir: Optional[Any] = None,
+    out_dir: Optional[Any] = None,
+    project_root: Optional[Any] = None,
+) -> XgbPaths:
+    """Build paths. Relative overrides are resolved against the project root."""
+    root = Path(project_root).resolve() if project_root is not None else find_project_root()
+    return XgbPaths(
+        project_root=root,
+        data_dir=_resolve_path(data_dir, root / "data" / "processed" / "linreg", root),
+        artifacts_dir=_resolve_path(artifacts_dir, root / "artifacts" / "regression" / "xgboost", root),
+        out_dir=_resolve_path(out_dir, root / "outputs" / "regression" / "xgboost", root),
+    )
+
+
+def ensure_output_dirs(paths: XgbPaths) -> None:
+    """Create artifacts and output folders if they do not exist."""
+    for directory in (
+        paths.artifacts_dir,
+        paths.out_dir,
+        paths.tables_dir,
+        paths.predictions_dir,
+        paths.figures_dir,
+        paths.logs_dir,
+    ):
+        directory.mkdir(parents=True, exist_ok=True)
