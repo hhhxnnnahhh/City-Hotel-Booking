@@ -176,6 +176,30 @@ def write_model_configs_table(paths: XgbPaths, tuned_model: Optional[XGBRegresso
     return table
 
 
+def build_test_predictions_frame(
+    X_test: pd.DataFrame,
+    y_test: Any,
+    baseline_pred: Any,
+    tuned_pred: Any,
+) -> pd.DataFrame:
+    """Test prediction table, extended with booking slice columns for report diagnostics."""
+    actual = np.asarray(y_test, dtype=float)
+    baseline = np.asarray(baseline_pred, dtype=float)
+    tuned = np.asarray(tuned_pred, dtype=float)
+    return pd.DataFrame({
+        "row_id": np.arange(1, len(actual) + 1),
+        "arrival_month": X_test["arrival_month"].astype(str).to_numpy(),
+        "ArrivalDateYear": X_test["ArrivalDateYear"].to_numpy(),
+        "MarketSegment": X_test["MarketSegment"].astype(str).to_numpy(),
+        "CustomerType": X_test["CustomerType"].astype(str).to_numpy(),
+        "adr_actual": actual,
+        "pred_baseline": baseline,
+        "pred_tuned": tuned,
+        "error_baseline": baseline - actual,
+        "error_tuned": tuned - actual,
+    })
+
+
 def run_check(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> dict[str, Any]:
     logger = logger or get_logger()
     ensure_output_dirs(paths)
@@ -548,14 +572,7 @@ def run_evaluate(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> di
     write_table(metrics_table, paths.table(TABLE_TEST_METRICS))
     log_table(logger, metrics_table, title="Final test metrics (test scored once, after all selection):")
 
-    predictions = pd.DataFrame({
-        "row_id": np.arange(1, len(test) + 1),
-        "adr_actual": y_test,
-        "pred_baseline": baseline_pred,
-        "pred_tuned": tuned_pred,
-        "error_baseline": baseline_pred - y_test,
-        "error_tuned": tuned_pred - y_test,
-    })
+    predictions = build_test_predictions_frame(X_test, y_test, baseline_pred, tuned_pred)
     predictions_path = paths.prediction_file(PREDICTIONS_TEST)
     write_table(predictions, predictions_path)
     logger.info(f"Test predictions written: {relative_display(predictions_path, paths.project_root)}")

@@ -9,6 +9,7 @@ from typing import Optional
 
 from .config import N_ITER_DEFAULT, ensure_output_dirs, make_paths
 from .logging_utils import close_logging, iso_now, setup_logging
+from .reporting import run_all, run_publish, run_report
 from .training import run_baseline, run_check, run_evaluate, run_predict, run_tune
 
 
@@ -78,6 +79,30 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Path to a JSON file with records (one object, a list, or {'records': [...]}).",
     )
+
+    report = subparsers.add_parser(
+        "report",
+        help="Regenerate OOF/test predictions, error-by-slice and importance tables, and figures from saved artifacts.",
+    )
+    _add_common_options(report)
+
+    publish = subparsers.add_parser(
+        "publish",
+        help="Copy tables/*.csv and figures/*.png (not predictions) into docs/regression/xgboost/results/.",
+    )
+    _add_common_options(publish)
+
+    all_command = subparsers.add_parser(
+        "all",
+        help="Run check, baseline, tune, evaluate, report and publish in this order.",
+    )
+    _add_common_options(all_command)
+    all_command.add_argument(
+        "--n-iter",
+        type=int,
+        default=N_ITER_DEFAULT,
+        help=f"Number of sampled configurations for tune (default {N_ITER_DEFAULT}).",
+    )
     return parser
 
 
@@ -110,6 +135,12 @@ def main(argv: Optional[list[str]] = None) -> int:
             run_evaluate(paths, logger)
         elif args.command == "predict":
             run_predict(paths, example=bool(args.example), input_path=args.input, logger=logger)
+        elif args.command == "report":
+            run_report(paths, logger)
+        elif args.command == "publish":
+            run_publish(paths, logger)
+        elif args.command == "all":
+            run_all(paths, n_iter=args.n_iter, logger=logger)
         else:
             raise ValueError(f"Unknown command: {args.command}")
         logger.info("Done.")
