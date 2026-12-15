@@ -16,10 +16,12 @@ GROUP_COLUMN = "dup_group"
 ALLOWED_ARRIVAL_YEAR_MIN = 2015
 ALLOWED_ARRIVAL_YEAR_MAX = 2017
 
-# Output format of arrival_dow when it is derived from year/month/day.
-# "name" -> "Monday".."Sunday"; "int" -> 0 (Monday) .. 6 (Sunday).
-ARRIVAL_DOW_FORMAT = "name"
+# scikit-learn version that pickled data/processed/linreg/preprocessor_tree.joblib.
+# Loading warns (never fails) when the current version is different.
+TEMPLATE_SKLEARN_VERSION = "1.9.1"
 
+# These three columns are stored as strings in the CSV files.
+# arrival_month is "1".."12"; arrival_dow is "0" (Monday) .. "6" (Sunday); Agent is "9", "None", ...
 STRING_COLUMNS: tuple[str, ...] = ("arrival_month", "arrival_dow", "Agent")
 
 FEATURE_SPECS: tuple[dict[str, str], ...] = (
@@ -42,9 +44,9 @@ FEATURE_SPECS: tuple[dict[str, str], ...] = (
     {"feature": "has_company", "type": "binary",
      "note": "Company != 'None'; the company on the booking is known at booking creation."},
     {"feature": "arrival_month", "type": "categorical",
-     "note": "Month name from ArrivalDateMonth; the arrival date is chosen at booking creation."},
+     "note": "Arrival month as a number string ('1'-'12'), made from ArrivalDateMonth; chosen at booking creation."},
     {"feature": "arrival_dow", "type": "categorical",
-     "note": "Day of week of the arrival date (from year, month and day); chosen at booking creation."},
+     "note": "Arrival weekday as a number string ('0'=Monday..'6'=Sunday), made from the arrival date; chosen at booking creation."},
     {"feature": "Meal", "type": "categorical",
      "note": "Meal plan on the booking; known at booking creation."},
     {"feature": "Country", "type": "categorical",
@@ -60,7 +62,7 @@ FEATURE_SPECS: tuple[dict[str, str], ...] = (
     {"feature": "CustomerType", "type": "categorical",
      "note": "Customer type of the booking; known at booking creation."},
     {"feature": "Agent", "type": "categorical",
-     "note": "Travel agent identifier; known at booking creation."},
+     "note": "Travel agent identifier as a string ('None' when no agent); known at booking creation."},
 )
 
 MODEL_FEATURES: tuple[str, ...] = tuple(spec["feature"] for spec in FEATURE_SPECS)
@@ -69,8 +71,7 @@ FEATURE_NOTES: dict[str, str] = {spec["feature"]: spec["note"] for spec in FEATU
 
 # Search space for RandomizedSearchCV.
 # Keys use the "model__" prefix of the pipeline step name.
-# "low"/"high" show the sampling range. For randint the upper bound is exclusive.
-# uniform(low, high - low) matches the required uniform(0.6, 0.4) and uniform(0.5, 0.5).
+# For randint the upper bound is exclusive. uniform uses loc and scale = high - low.
 SEARCH_SPACE_SPEC: tuple[dict[str, Any], ...] = (
     {"parameter": "model__n_estimators", "distribution": "randint", "low": 200, "high": 1000,
      "note": "integers from 200 to 999 (upper bound is exclusive)"},
