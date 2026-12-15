@@ -14,8 +14,9 @@ DEFAULT_ARTIFACT_PATH = PROJECT_ROOT / "artifacts" / "gmm_baseline.joblib"
 def run_baseline_gmm(
     X_proc: np.ndarray,
     df: pd.DataFrame | None = None,
-    n_components: int = 4,
-    covariance_type: str = "diag",
+    n_components: int = 3,
+    covariance_type: str = "full",
+    reg_covar: float = 1e-4,
     random_state: int = 42,
     save_to_csv: bool = False,
     save_artifact: bool = False,
@@ -23,37 +24,38 @@ def run_baseline_gmm(
     artifact_path: str | Path = DEFAULT_ARTIFACT_PATH,
 ) -> tuple[GaussianMixture, np.ndarray, dict]:
     """
-    Runs untuned Baseline Gaussian Mixture Model (K=4, covariance_type='diag'),
-    evaluates it with Layer 1 internal metrics, and optionally saves the fitted
-    model artifact to disk.
+    Runs untuned Baseline Gaussian Mixture Model, logs active model parameters,
+    evaluates Layer 1 internal metrics (Silhouette, DBI, cluster shares, min/max ratio),
+    and optionally saves the fitted model artifact to disk.
     """
     model = GaussianMixture(
         n_components=n_components,
         covariance_type=covariance_type,
-        reg_covar=1e-4,
+        reg_covar=reg_covar,
         random_state=random_state,
     )
+
+    print("=== GMM Baseline Run Configuration ===")
+    for param_name, param_val in model.get_params().items():
+        print(f"  {param_name:<18}: {param_val}")
+
     labels = model.fit_predict(X_proc)
 
     if save_artifact:
         artifact_path = Path(artifact_path)
         artifact_path.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(model, artifact_path)
-        print(f"Saved GMM artifact to: {artifact_path}")
+        print(f"\nSaved GMM baseline artifact to: {artifact_path}")
 
     metrics = evaluate_internal(
         X_proc,
         labels,
-        model_name=f"GMM Baseline cov={covariance_type}",
+        model_name=f"GMM Baseline (cov={covariance_type})",
         random_state=random_state,
         verbose=True,
         save_to_csv=save_to_csv,
         save_pca_plot=save_pca_plot,
     )
-
-    # GMM-specific probabilistic check
-    probs = model.predict_proba(X_proc)
-    print(f"BIC: {model.bic(X_proc):,.1f} | Mean Assignment Confidence: {probs.max(axis=1).mean():.3f}")
 
     if df is not None:
         summary = (
@@ -73,10 +75,11 @@ if __name__ == "__main__":
     run_baseline_gmm(
         X_proc,
         df=df,
-        n_components=7,
-        covariance_type="diag",
+        n_components=3,
+        covariance_type="full",
+        reg_covar=1e-4,
         random_state=42,
-        save_to_csv=False,
+        save_to_csv=True,
         save_artifact=False,
         save_pca_plot=False,
     )
