@@ -1,0 +1,9 @@
+parameter,distribution,low,high,note
+model__n_estimators,randint,200.0,1000.0,integers from 200 to 999 (upper bound is exclusive)
+model__learning_rate,loguniform,0.02,0.2,log-uniform between 0.02 and 0.2
+model__max_depth,randint,3.0,11.0,integers from 3 to 10 (upper bound is exclusive)
+model__min_child_weight,randint,1.0,11.0,integers from 1 to 10 (upper bound is exclusive)
+model__subsample,uniform,0.6,1.0,"uniform(loc=0.6, scale=0.4)"
+model__colsample_bytree,uniform,0.5,1.0,"uniform(loc=0.5, scale=0.5)"
+model__reg_lambda,loguniform,0.1,10.0,log-uniform between 0.1 and 10
+model__reg_alpha,loguniform,0.001,1.0,log-uniform between 0.001 and 1
