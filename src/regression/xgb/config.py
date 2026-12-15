@@ -9,6 +9,7 @@ from typing import Any, Optional
 SEED = 42
 N_SPLITS = 5
 N_ITER_DEFAULT = 40
+N_ADR_BANDS = 5
 
 TARGET_COLUMN = "ADR"
 GROUP_COLUMN = "dup_group"
@@ -16,10 +17,12 @@ GROUP_COLUMN = "dup_group"
 ALLOWED_ARRIVAL_YEAR_MIN = 2015
 ALLOWED_ARRIVAL_YEAR_MAX = 2017
 
-# Output format of arrival_dow when it is derived from year/month/day.
-# "name" -> "Monday".."Sunday"; "int" -> 0 (Monday) .. 6 (Sunday).
-ARRIVAL_DOW_FORMAT = "name"
+# scikit-learn version that pickled data/processed/linreg/preprocessor_tree.joblib.
+# Loading warns (never fails) when the current version is different.
+TEMPLATE_SKLEARN_VERSION = "1.9.1"
 
+# These three columns are stored as strings in the CSV files.
+# arrival_month is "1".."12"; arrival_dow is "0" (Monday) .. "6" (Sunday); Agent is "9", "None", ...
 STRING_COLUMNS: tuple[str, ...] = ("arrival_month", "arrival_dow", "Agent")
 
 FEATURE_SPECS: tuple[dict[str, str], ...] = (
@@ -42,9 +45,9 @@ FEATURE_SPECS: tuple[dict[str, str], ...] = (
     {"feature": "has_company", "type": "binary",
      "note": "Company != 'None'; the company on the booking is known at booking creation."},
     {"feature": "arrival_month", "type": "categorical",
-     "note": "Month name from ArrivalDateMonth; the arrival date is chosen at booking creation."},
+     "note": "Arrival month as a number string ('1'-'12'), made from ArrivalDateMonth; chosen at booking creation."},
     {"feature": "arrival_dow", "type": "categorical",
-     "note": "Day of week of the arrival date (from year, month and day); chosen at booking creation."},
+     "note": "Arrival weekday as a number string ('0'=Monday..'6'=Sunday), made from the arrival date; chosen at booking creation."},
     {"feature": "Meal", "type": "categorical",
      "note": "Meal plan on the booking; known at booking creation."},
     {"feature": "Country", "type": "categorical",
@@ -60,7 +63,7 @@ FEATURE_SPECS: tuple[dict[str, str], ...] = (
     {"feature": "CustomerType", "type": "categorical",
      "note": "Customer type of the booking; known at booking creation."},
     {"feature": "Agent", "type": "categorical",
-     "note": "Travel agent identifier; known at booking creation."},
+     "note": "Travel agent identifier as a string ('None' when no agent); known at booking creation."},
 )
 
 MODEL_FEATURES: tuple[str, ...] = tuple(spec["feature"] for spec in FEATURE_SPECS)
@@ -69,8 +72,7 @@ FEATURE_NOTES: dict[str, str] = {spec["feature"]: spec["note"] for spec in FEATU
 
 # Search space for RandomizedSearchCV.
 # Keys use the "model__" prefix of the pipeline step name.
-# "low"/"high" show the sampling range. For randint the upper bound is exclusive.
-# uniform(low, high - low) matches the required uniform(0.6, 0.4) and uniform(0.5, 0.5).
+# For randint the upper bound is exclusive. uniform uses loc and scale = high - low.
 SEARCH_SPACE_SPEC: tuple[dict[str, Any], ...] = (
     {"parameter": "model__n_estimators", "distribution": "randint", "low": 200, "high": 1000,
      "note": "integers from 200 to 999 (upper bound is exclusive)"},
@@ -146,6 +148,8 @@ TABLE_SEARCH_RESULTS = "06_search_results.csv"
 TABLE_TUNED_CV_FOLDS = "07_tuned_cv_folds.csv"
 TABLE_CV_COMPARISON = "08_cv_comparison.csv"
 TABLE_TEST_METRICS = "09_test_metrics.csv"
+TABLE_ERROR_BY_SLICE = "10_error_by_slice.csv"
+TABLE_FEATURE_IMPORTANCE = "11_feature_importance.csv"
 TABLE_TIMINGS = "12_timings.csv"
 
 TABLES: tuple[str, ...] = (
@@ -158,11 +162,37 @@ TABLES: tuple[str, ...] = (
     TABLE_TUNED_CV_FOLDS,
     TABLE_CV_COMPARISON,
     TABLE_TEST_METRICS,
+    TABLE_ERROR_BY_SLICE,
+    TABLE_FEATURE_IMPORTANCE,
     TABLE_TIMINGS,
 )
 
 PREDICTIONS_TEST = "test_predictions.csv"
+PREDICTIONS_OOF = "oof_predictions.csv"
 PREDICTIONS_PREFIX = "predictions_"
+
+FIGURE_DPI = 150
+FIGURE_ACTUAL_VS_PREDICTED_OOF = "01_actual_vs_predicted_oof.png"
+FIGURE_ACTUAL_VS_PREDICTED_TEST = "02_actual_vs_predicted_test.png"
+FIGURE_RESIDUAL_HISTOGRAM = "03_residual_histogram.png"
+FIGURE_RESIDUAL_VS_PREDICTED = "04_residual_vs_predicted.png"
+FIGURE_ERROR_BY_MONTH = "05_error_by_month.png"
+FIGURE_BASELINE_VS_TUNED = "06_baseline_vs_tuned.png"
+FIGURE_SEARCH_LEARNING_RATE = "07_search_val_rmse_vs_learning_rate.png"
+FIGURE_SEARCH_MAX_DEPTH = "08_search_val_rmse_vs_max_depth.png"
+FIGURE_FEATURE_IMPORTANCE = "09_feature_importance.png"
+
+FIGURES: tuple[str, ...] = (
+    FIGURE_ACTUAL_VS_PREDICTED_OOF,
+    FIGURE_ACTUAL_VS_PREDICTED_TEST,
+    FIGURE_RESIDUAL_HISTOGRAM,
+    FIGURE_RESIDUAL_VS_PREDICTED,
+    FIGURE_ERROR_BY_MONTH,
+    FIGURE_BASELINE_VS_TUNED,
+    FIGURE_SEARCH_LEARNING_RATE,
+    FIGURE_SEARCH_MAX_DEPTH,
+    FIGURE_FEATURE_IMPORTANCE,
+)
 
 MARKER_RELATIVE_PATH = Path("data") / "processed" / "linreg" / "train_raw_features.csv"
 
@@ -243,11 +273,26 @@ class XgbPaths:
     def run_manifest_path(self) -> Path:
         return self.out_dir / "run_manifest.json"
 
+    @property
+    def docs_results_dir(self) -> Path:
+        return self.project_root / "docs" / "regression" / "xgboost" / "results"
+
+    @property
+    def docs_results_tables_dir(self) -> Path:
+        return self.docs_results_dir / "tables"
+
+    @property
+    def docs_results_figures_dir(self) -> Path:
+        return self.docs_results_dir / "figures"
+
     def table(self, name: str) -> Path:
         return self.tables_dir / name
 
     def prediction_file(self, name: str) -> Path:
         return self.predictions_dir / name
+
+    def figure(self, name: str) -> Path:
+        return self.figures_dir / name
 
 
 def _resolve_path(value: Optional[Any], default: Path, project_root: Path) -> Path:
