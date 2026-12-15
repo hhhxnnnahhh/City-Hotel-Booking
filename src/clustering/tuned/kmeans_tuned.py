@@ -10,7 +10,8 @@ from src.clustering.preprocessing2 import prepare_clustering_data2
 from src.clustering.preprocessing_nodup import prepare_clustering_data_NODUP
 from src.clustering.preprocessing_pca import prepare_clustering_data_pca
 from src.clustering.preprocessing3 import prepare_clustering_data3
-
+from src.clustering.preprocessing4 import prepare_clustering_data4
+from src.clustering.preprocessing4_pca import prepare_clustering_data4_pca
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ARTIFACT_PATH = PROJECT_ROOT / "artifacts" / "kmeans_tuned.joblib"
 
@@ -54,9 +55,13 @@ def run_tuned_kmeans(
     #prep_tag = "NODUP"
     #df, X_proc, _, _ = prepare_clustering_data_pca(save_artifact=False)
     #prep_tag = "with_pca"
-    df, X_proc, _, _ = prepare_clustering_data3(save_artifact=False)
-    prep_tag = "preprocessing3"
-
+    #df, X_proc, _, _ = prepare_clustering_data3(save_artifact=False)
+    #prep_tag = "preprocessing3"
+    #df, X_proc, _, _ = prepare_clustering_data4(save_artifact=False)
+    #prep_tag = "preprocessing4"
+    df, X_proc, _, _ = prepare_clustering_data4_pca(save_artifact=False)
+    prep_tag = "preprocessing4_pca"
+    
     def objective(trial: optuna.trial.Trial) -> tuple[float, float]:
         k = trial.suggest_int("n_clusters", k_min, k_max)
         n_init = trial.suggest_categorical("n_init", n_init_choices)
