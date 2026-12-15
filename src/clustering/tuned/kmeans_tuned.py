@@ -10,9 +10,21 @@ from src.clustering.preprocessing2 import prepare_clustering_data2
 from src.clustering.preprocessing_nodup import prepare_clustering_data_NODUP
 from src.clustering.preprocessing_pca import prepare_clustering_data_pca
 from src.clustering.preprocessing3 import prepare_clustering_data3
+from src.clustering.preprocessing4 import prepare_clustering_data4
+from src.clustering.preprocessing4_pca import prepare_clustering_data4_pca
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ARTIFACT_PATH = PROJECT_ROOT / "artifacts" / "kmeans_tuned.joblib"
+
+PREPROCESSOR_REGISTRY = {
+    "preprocessingmain": prepare_clustering_data,
+    "preprocessing2": prepare_clustering_data2,
+    "NODUP": prepare_clustering_data_NODUP,
+    "with_pca": prepare_clustering_data_pca,
+    "preprocessing3": prepare_clustering_data3,
+    "preprocessing4": prepare_clustering_data4,
+    "preprocessing4_pca": prepare_clustering_data4_pca,
+}
 
 
 def _select_default_pareto_trial(best_trials: list[optuna.trial.FrozenTrial], min_ratio_floor: float = 0.05) -> optuna.trial.FrozenTrial:
@@ -30,6 +42,7 @@ def _select_default_pareto_trial(best_trials: list[optuna.trial.FrozenTrial], mi
 
 
 def run_tuned_kmeans(
+    prep_variant: str = "preprocessingmain",
     k_min: int = 3,
     k_max: int = 5,
     n_init_choices: list[int] | None = None,
@@ -37,25 +50,23 @@ def run_tuned_kmeans(
     random_state: int = 42,
     save_to_csv: bool = True,
     save_artifact: bool = False,
-    save_pca_plot: bool =False,
+    save_pca_plot: bool = False,
     artifact_path: str | Path = DEFAULT_ARTIFACT_PATH,
 ):
+    if prep_variant not in PREPROCESSOR_REGISTRY:
+        raise ValueError(
+            f"Unknown prep_variant='{prep_variant}'. "
+            f"Choose from {list(PREPROCESSOR_REGISTRY.keys())}."
+        )
+
     if n_init_choices is None:
         n_init_choices = [10, 20, 30]
 
     optuna.logging.set_verbosity(optuna.logging.WARNING)
 
     # Load and preprocess data once before running trials
-    #df, X_proc, _, _ = prepare_clustering_data(save_artifact=False)
-    # prep_tag = "preprocessingmain"
-    #df, X_proc, _, _ = prepare_clustering_data2(save_artifact=False)
-    #prep_tag = "preprocessing2"
-    #df, X_proc, _, _ = prepare_clustering_data_NODUP(save_artifact=False)
-    #prep_tag = "NODUP"
-    #df, X_proc, _, _ = prepare_clustering_data_pca(save_artifact=False)
-    #prep_tag = "with_pca"
-    df, X_proc, _, _ = prepare_clustering_data3(save_artifact=False)
-    prep_tag = "preprocessing3"
+    prep_fn = PREPROCESSOR_REGISTRY[prep_variant]
+    df, X_proc, _, _ = prep_fn(save_artifact=False)
 
     def objective(trial: optuna.trial.Trial) -> tuple[float, float]:
         k = trial.suggest_int("n_clusters", k_min, k_max)
@@ -94,7 +105,7 @@ def run_tuned_kmeans(
     )
     study.optimize(objective, n_trials=n_trials)
 
-    print("\n=== Pareto Front Trials (Silhouette ↑, Davies-Bouldin ↓) ===")
+    print(f"\n=== Pareto Front Trials [{prep_variant}] (Silhouette ↑, Davies-Bouldin ↓) ===")
     for t in sorted(study.best_trials, key=lambda tr: tr.params["n_clusters"]):
         sil_val, dbi_val = t.values
         print(
@@ -108,7 +119,7 @@ def run_tuned_kmeans(
     best_n_init = int(chosen_trial.params["n_init"])
 
     print(
-        f"\nSelected Trial #{chosen_trial.number} -> "
+        f"\nSelected Trial #{chosen_trial.number} [{prep_variant}] -> "
         f"n_clusters={best_k}, n_init={best_n_init}"
     )
 
@@ -130,12 +141,17 @@ def run_tuned_kmeans(
     evaluate_internal(
         X_proc,
         best_labels,
-        model_name=f"K-Means Tuned [{prep_tag}] (K={best_k})",
+        model_name=f"K-Means Tuned [{prep_variant}] (K={best_k})",
         random_state=random_state,
         verbose=True,
         save_to_csv=save_to_csv,
         save_pca_plot=save_pca_plot,
     )
+
+    if "total_nights" not in df.columns:
+        df["total_nights"] = (
+            df["StaysInWeekendNights"] + df["StaysInWeekNights"]
+        )
 
     summary = (
         df.assign(cluster=best_labels)
@@ -150,4 +166,19 @@ def run_tuned_kmeans(
 
 
 if __name__ == "__main__":
-    run_tuned_kmeans(save_to_csv=True,save_pca_plot=True)
+    # 1. Default preprocessor run (saves artifact + PCA plot + CSV row)
+    run_tuned_kmeans(
+        prep_variant="preprocessingmain",
+        save_to_csv=True,
+        save_artifact=True,
+        save_pca_plot=True,
+    )
+
+    # 2. Additional preprocessing variants (logged to CSV for comparison without overwriting artifact)
+    for variant in ["preprocessing2", "NODUP", "with_pca", "preprocessing3", "preprocessing4", "preprocessing4_pca"]:
+        run_tuned_kmeans(
+            prep_variant=variant,
+            save_to_csv=True,
+            save_artifact=False,
+            save_pca_plot=False,
+        )
