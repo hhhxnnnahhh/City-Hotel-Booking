@@ -104,8 +104,13 @@ def load_pca_config(paths: RidgePaths) -> dict[str, Any]:
     return config if isinstance(config, dict) else {}
 
 
-def load_preprocessor_template(path: Path, logger: Optional[logging.Logger] = None) -> ColumnTransformer:
-    """Load the pickled ColumnTransformer template. Warn (never fail) on version mismatch."""
+def load_preprocessor_template(
+    paths: RidgePaths,
+    variant: str,
+    logger: Optional[logging.Logger] = None,
+) -> ColumnTransformer:
+    """Load the pickled ColumnTransformer template for a variant. Warn (never fail) on version mismatch."""
+    path = paths.template_path(variant)
     if not path.is_file():
         raise FileNotFoundError(f"Preprocessor template not found: {path}")
     active_logger = logger or get_logger()
