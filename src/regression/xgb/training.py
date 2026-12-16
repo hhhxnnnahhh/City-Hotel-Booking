@@ -44,6 +44,7 @@ from .config import (
     XgbPaths,
     ensure_output_dirs,
     make_paths,
+    tune_output_paths,
 )
 from .data import (
     build_feature_inventory,
@@ -401,13 +402,27 @@ def run_baseline(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> di
 def run_tune(
     paths: XgbPaths,
     n_iter: int = N_ITER_DEFAULT,
+    overwrite: bool = False,
     logger: Optional[logging.Logger] = None,
 ) -> dict[str, Any]:
     logger = logger or get_logger()
-    ensure_output_dirs(paths)
-    if n_iter < 1:
+    if int(n_iter) < 1:
         raise ValueError("--n-iter must be at least 1.")
+    base_paths = paths
+    paths = tune_output_paths(base_paths, n_iter, overwrite=overwrite)
+    ensure_output_dirs(paths)
+    search_is_full = int(n_iter) == N_ITER_DEFAULT
+    if not search_is_full:
+        mode = "main folders because --overwrite was given" if overwrite else "smoke subfolder"
+        logger.info(
+            f"Partial search: n_iter={int(n_iter)} (default {N_ITER_DEFAULT}); "
+            f"artifacts go to {relative_display(paths.artifacts_dir, paths.project_root)}, "
+            f"tables go to {relative_display(paths.out_dir, paths.project_root)} [{mode}]."
+        )
+
     baseline_table_path = paths.table(TABLE_BASELINE_CV_FOLDS)
+    if not baseline_table_path.is_file():
+        baseline_table_path = base_paths.table(TABLE_BASELINE_CV_FOLDS)
     if not baseline_table_path.is_file():
         raise FileNotFoundError("Baseline CV results are missing. Run 'python -m src.regression.xgb baseline' first.")
 
@@ -499,10 +514,13 @@ def run_tune(
 
     metadata = load_metadata(paths.metadata_path)
     metadata.update(_base_metadata(paths, template, preprocessing_config, len(train)))
+    metadata["n_iter"] = int(n_iter)
+    metadata["search_is_full"] = bool(search_is_full)
     metadata["search_space"] = [dict(spec) for spec in SEARCH_SPACE_SPEC]
     metadata["tuning"] = {
         "search_type": "RandomizedSearchCV",
         "n_iter": int(n_iter),
+        "search_is_full": bool(search_is_full),
         "random_state": SEED,
         "optimisation_metric": "rmse",
         "sklearn_scoring": dict(SCORING),
@@ -523,7 +541,14 @@ def run_tune(
         "git_sha": get_git_sha(paths.project_root),
         "versions": get_versions(),
         "data": {"train_rows": int(len(train)), "n_features": len(MODEL_FEATURES)},
-        "settings": {"n_iter": int(n_iter), "refit": "rmse", "random_state": SEED},
+        "n_iter": int(n_iter),
+        "search_is_full": bool(search_is_full),
+        "settings": {
+            "n_iter": int(n_iter),
+            "search_is_full": bool(search_is_full),
+            "refit": "rmse",
+            "random_state": SEED,
+        },
         "fit_times_seconds": {"search_seconds": search_seconds, "tuned_cv_seconds": tuned_cv_seconds},
         "outputs": [
             relative_display(paths.table(TABLE_SEARCH_SPACE), paths.project_root),

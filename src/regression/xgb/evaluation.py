@@ -131,10 +131,19 @@ def search_space_table() -> pd.DataFrame:
             "low": spec["low"],
             "high": spec["high"],
             "note": spec["note"],
+            "why_tuned": spec["why_tuned"],
+            "effect_if_increased": spec["effect_if_increased"],
+            "risk": spec["risk"],
         }
         for spec in SEARCH_SPACE_SPEC
     ]
-    return pd.DataFrame(rows, columns=["parameter", "distribution", "low", "high", "note"])
+    return pd.DataFrame(
+        rows,
+        columns=[
+            "parameter", "distribution", "low", "high", "note",
+            "why_tuned", "effect_if_increased", "risk",
+        ],
+    )
 
 
 def search_results_to_table(cv_results: Mapping[str, Any]) -> pd.DataFrame:
