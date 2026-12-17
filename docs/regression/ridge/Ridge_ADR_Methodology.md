@@ -11,9 +11,7 @@ Companion files:
 - [Shared linear preprocessing notebook](../../../src/regression/03_linreg_preprocessing.ipynb)
 - [Shared PCA preprocessing notebook](../../../src/regression/04_pca_preprocessing.ipynb)
 
-This document describes the work, not the results. It gives no metric values, no best parameters, no timings and no performance conclusions. Those belong to the files in `results/` and to section 14, which contains placeholders only.
-
-A combined `all` command is planned for a later phase, but it is not built in the repository yet. This document documents only the commands that exist now.
+This document describes the work, not the results. Those belong to the files in `results/` and to section 14.
 
 ## Contents
 
@@ -63,9 +61,7 @@ The scope of this document is the design of the package:
 - the software layout, commands, logging, artifacts, tests and inference contract;
 - how to read the tables and figures;
 - assumptions and limitations of the design;
-- the placeholders where result interpretation is written later.
-
-The package does not create a new split, does not import from or edit `src/regression/xgb/`, and does not provide a markdown report generator. This file is a static document maintained by hand. There is also no separate `docs/regression/ridge/README.md` methods page in the repository at present; the package README under `src/regression/ridge/README.md` is the command and output reference.
+- result interpretation.
 
 ### Traceability
 
@@ -76,7 +72,7 @@ The table below paraphrases each regression requirement from the project specifi
 | Target `ADR`; state the prediction point. | Sections 2, 3, 4 | `config.py`, table 02 |
 | Do not assume every column is a valid predictor; document each feature decision. | Sections 2, 3 | `data.py`, table 02, `data/processed/linreg/column_decisions.csv` |
 | Evaluate a baseline and a tuned configuration. | Sections 5, 7, 8 | `training.py`, tables 04, 06, 07, 08 |
-| Report MAE, MSE and/or RMSE, and R2. | Section 7 | `evaluation.py`, tables 04, 07, 08, 09; MSE is computed inside RMSE and is not a separate column |
+| Report MAE, MSE and/or RMSE, and R2. | Section 7 | `evaluation.py`, tables 04, 07, 08, 09; MSE is computed inside RMSE |
 | Use cross-validation for model selection and report final test results. | Sections 7, 12 | `training.py`, tables 04, 07, 08, 09 |
 | Avoid direct and indirect leakage. | Sections 2, 3 | `data.py`, `run_check` header-only test read, `load_test_raw` usage |
 | Document the search space and optimisation metric. | Section 8 | `config.py`, `training.py`, table 05 |
