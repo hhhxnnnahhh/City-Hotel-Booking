@@ -42,7 +42,6 @@ CATEGORICAL_FEATURES = [
     "MarketSegment",
     "DistributionChannel",
     "ReservedRoomType",
-    "DepositType",
     "CustomerType",
 ]
 
@@ -57,17 +56,7 @@ CATEGORICAL_FEATURES = [
 #   DaysInWaitingList        - a later waiting-list process (can happen after the initial request)
 #   ADR                      - needs a timing audit before deciding if it's known at prediction time
 #   Country                  - the source paper warns it may not be known until check-in
-#   Agent, Company           - recorded IDs need a timing and usefulness review
-
-# # these give away the answer
-# LEAKY = ["ReservationStatus", "ReservationStatusDate", "AssignedRoomType", "room_changed"]
-# # not needed
-# REDUNDANT = ["arrival_date", "ArrivalDateMonth", "ArrivalDateYear"]
-
-# CATEGORICAL = [
-#     "Meal", "Country", "MarketSegment", "DistributionChannel", "ReservedRoomType",
-#     "DepositType", "Agent", "Company", "CustomerType",
-# ]
+#   DepositType              - may be changed after the booking is created (since transactions can occur after initial entry)
 
 
 def load_data():

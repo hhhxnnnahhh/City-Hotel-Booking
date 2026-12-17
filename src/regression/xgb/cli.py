@@ -60,6 +60,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=N_ITER_DEFAULT,
         help=f"Number of sampled configurations (default {N_ITER_DEFAULT}).",
     )
+    tune.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="For a non-default --n-iter smoke test, write into the normal artifacts/out folders "
+             "instead of the smoke_n<N> folders.",
+    )
 
     evaluate = subparsers.add_parser(
         "evaluate",
@@ -85,12 +91,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Regenerate OOF/test predictions, error-by-slice and importance tables, and figures from saved artifacts.",
     )
     _add_common_options(report)
+    report.add_argument(
+        "--allow-partial-search",
+        action="store_true",
+        help="Continue even when metadata records a partial search (n_iter below the default). Diagnostic only.",
+    )
 
     publish = subparsers.add_parser(
         "publish",
         help="Copy tables/*.csv and figures/*.png (not predictions) into docs/regression/xgboost/results/.",
     )
     _add_common_options(publish)
+    publish.add_argument(
+        "--allow-partial-search",
+        action="store_true",
+        help="Continue even when metadata records a partial search (n_iter below the default). Diagnostic only.",
+    )
 
     all_command = subparsers.add_parser(
         "all",
@@ -101,7 +117,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--n-iter",
         type=int,
         default=N_ITER_DEFAULT,
-        help=f"Number of sampled configurations for tune (default {N_ITER_DEFAULT}).",
+        help=f"Number of sampled configurations for tune (default {N_ITER_DEFAULT}; must be the default).",
     )
     return parser
 
@@ -130,15 +146,15 @@ def main(argv: Optional[list[str]] = None) -> int:
         elif args.command == "baseline":
             run_baseline(paths, logger)
         elif args.command == "tune":
-            run_tune(paths, n_iter=args.n_iter, logger=logger)
+            run_tune(paths, n_iter=args.n_iter, overwrite=bool(args.overwrite), logger=logger)
         elif args.command == "evaluate":
             run_evaluate(paths, logger)
         elif args.command == "predict":
             run_predict(paths, example=bool(args.example), input_path=args.input, logger=logger)
         elif args.command == "report":
-            run_report(paths, logger)
+            run_report(paths, logger=logger, allow_partial_search=bool(args.allow_partial_search))
         elif args.command == "publish":
-            run_publish(paths, logger)
+            run_publish(paths, logger=logger, allow_partial_search=bool(args.allow_partial_search))
         elif args.command == "all":
             run_all(paths, n_iter=args.n_iter, logger=logger)
         else:

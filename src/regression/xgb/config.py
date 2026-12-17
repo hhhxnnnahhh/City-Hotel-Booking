@@ -11,6 +11,10 @@ N_SPLITS = 5
 N_ITER_DEFAULT = 40
 N_ADR_BANDS = 5
 
+# Large-error thresholds in ADR price units.
+# Fixed in advance and documented in the methodology document. Never tuned on data.
+LARGE_ERROR_THRESHOLDS: tuple[float, ...] = (20, 50)
+
 TARGET_COLUMN = "ADR"
 GROUP_COLUMN = "dup_group"
 
@@ -73,23 +77,144 @@ FEATURE_NOTES: dict[str, str] = {spec["feature"]: spec["note"] for spec in FEATU
 # Search space for RandomizedSearchCV.
 # Keys use the "model__" prefix of the pipeline step name.
 # For randint the upper bound is exclusive. uniform uses loc and scale = high - low.
+# The text fields are plain-language explanations of well-known XGBoost behaviour.
+# They contain no numbers from results.
 SEARCH_SPACE_SPEC: tuple[dict[str, Any], ...] = (
-    {"parameter": "model__n_estimators", "distribution": "randint", "low": 200, "high": 1000,
-     "note": "integers from 200 to 999 (upper bound is exclusive)"},
-    {"parameter": "model__learning_rate", "distribution": "loguniform", "low": 0.02, "high": 0.2,
-     "note": "log-uniform between 0.02 and 0.2"},
-    {"parameter": "model__max_depth", "distribution": "randint", "low": 3, "high": 11,
-     "note": "integers from 3 to 10 (upper bound is exclusive)"},
-    {"parameter": "model__min_child_weight", "distribution": "randint", "low": 1, "high": 11,
-     "note": "integers from 1 to 10 (upper bound is exclusive)"},
-    {"parameter": "model__subsample", "distribution": "uniform", "low": 0.6, "high": 1.0,
-     "note": "uniform(loc=0.6, scale=0.4)"},
-    {"parameter": "model__colsample_bytree", "distribution": "uniform", "low": 0.5, "high": 1.0,
-     "note": "uniform(loc=0.5, scale=0.5)"},
-    {"parameter": "model__reg_lambda", "distribution": "loguniform", "low": 0.1, "high": 10.0,
-     "note": "log-uniform between 0.1 and 10"},
-    {"parameter": "model__reg_alpha", "distribution": "loguniform", "low": 0.001, "high": 1.0,
-     "note": "log-uniform between 0.001 and 1"},
+    {
+        "parameter": "model__n_estimators",
+        "distribution": "randint", "low": 200, "high": 1000,
+        "note": "integers from 200 to 999 (upper bound is exclusive)",
+        "why_tuned": (
+            "More trees let the model add many small corrections, so the best number depends on the "
+            "learning rate and on how quickly the model starts to overfit."
+        ),
+        "effect_if_increased": (
+            "Training time grows, training error usually falls, and validation error can rise after "
+            "the useful number of trees is passed."
+        ),
+        "risk": (
+            "Too many trees slow every fit and can overfit, because later trees start to fit noise "
+            "in the training rows."
+        ),
+    },
+    {
+        "parameter": "model__learning_rate",
+        "distribution": "loguniform", "low": 0.02, "high": 0.2,
+        "note": "log-uniform between 0.02 and 0.2",
+        "why_tuned": (
+            "Shrinks each tree's contribution; smaller values usually need more trees, so it must be "
+            "tuned together with n_estimators."
+        ),
+        "effect_if_increased": (
+            "Each tree has a larger effect: the model learns faster but can become unstable or "
+            "overfit, especially with deep trees."
+        ),
+        "risk": (
+            "A high rate can make validation error jump between neighbours in the search; a very low "
+            "rate needs many trees and long runtimes."
+        ),
+    },
+    {
+        "parameter": "model__max_depth",
+        "distribution": "randint", "low": 3, "high": 11,
+        "note": "integers from 3 to 10 (upper bound is exclusive)",
+        "why_tuned": (
+            "Controls how many splits a tree can make on a path, which sets how complex the "
+            "interactions between features can be."
+        ),
+        "effect_if_increased": (
+            "The model can capture more detailed interactions, but each tree is larger and more "
+            "likely to fit training noise."
+        ),
+        "risk": (
+            "Deep trees overfit fast on small groups and make training slower and the model harder "
+            "to explain."
+        ),
+    },
+    {
+        "parameter": "model__min_child_weight",
+        "distribution": "randint", "low": 1, "high": 11,
+        "note": "integers from 1 to 10 (upper bound is exclusive)",
+        "why_tuned": (
+            "Sets the minimum total instance weight needed to make a split; it acts as a guard "
+            "against splits supported by very few bookings."
+        ),
+        "effect_if_increased": (
+            "Trees become more conservative and split less, which can reduce overfitting but can "
+            "also underfit."
+        ),
+        "risk": (
+            "A high value can block useful splits for rare categories, such as uncommon agents or "
+            "countries."
+        ),
+    },
+    {
+        "parameter": "model__subsample",
+        "distribution": "uniform", "low": 0.6, "high": 1.0,
+        "note": "uniform(loc=0.6, scale=0.4)",
+        "why_tuned": (
+            "The share of training rows used for each tree; lower values add randomness that can "
+            "reduce overfitting."
+        ),
+        "effect_if_increased": (
+            "Each tree sees more rows, so fits are more stable but closer to the full-data fit and "
+            "less regularised by sampling noise."
+        ),
+        "risk": (
+            "A low share can make the model noisy and less accurate; the full share removes this "
+            "source of randomness."
+        ),
+    },
+    {
+        "parameter": "model__colsample_bytree",
+        "distribution": "uniform", "low": 0.5, "high": 1.0,
+        "note": "uniform(loc=0.5, scale=0.5)",
+        "why_tuned": (
+            "The share of input columns considered for each tree; it controls how diverse the trees "
+            "are and how much they rely on a few features."
+        ),
+        "effect_if_increased": (
+            "Each tree can use more features, which often improves fit but can increase overfitting "
+            "and make trees more alike."
+        ),
+        "risk": (
+            "A low share can hide important features from many trees and weaken the model; the full "
+            "share removes this regularisation."
+        ),
+    },
+    {
+        "parameter": "model__reg_lambda",
+        "distribution": "loguniform", "low": 0.1, "high": 10.0,
+        "note": "log-uniform between 0.1 and 10",
+        "why_tuned": (
+            "L2 regularisation on leaf weights; it shrinks leaf values towards zero and is tuned to "
+            "balance fit against complexity."
+        ),
+        "effect_if_increased": (
+            "Leaf weights are pushed more strongly towards zero, so the model becomes smoother and "
+            "more conservative."
+        ),
+        "risk": (
+            "Too much regularisation underfits and can make the effect of useful features too small."
+        ),
+    },
+    {
+        "parameter": "model__reg_alpha",
+        "distribution": "loguniform", "low": 0.001, "high": 1.0,
+        "note": "log-uniform between 0.001 and 1",
+        "why_tuned": (
+            "L1 regularisation on leaf weights; it encourages sparse leaf weights and is tuned "
+            "together with reg_lambda."
+        ),
+        "effect_if_increased": (
+            "More leaf weights are pushed to zero, which can simplify the model and help remove "
+            "weak splits."
+        ),
+        "risk": (
+            "Too much can remove useful signal and cause underfitting; very small values leave the "
+            "regularisation mostly to reg_lambda."
+        ),
+    },
 )
 
 EXAMPLE_RECORDS: tuple[dict[str, Any], ...] = (
@@ -151,6 +276,7 @@ TABLE_TEST_METRICS = "09_test_metrics.csv"
 TABLE_ERROR_BY_SLICE = "10_error_by_slice.csv"
 TABLE_FEATURE_IMPORTANCE = "11_feature_importance.csv"
 TABLE_TIMINGS = "12_timings.csv"
+TABLE_TEST_RESIDUAL_SUMMARY = "13_test_residual_summary.csv"
 
 TABLES: tuple[str, ...] = (
     TABLE_DATA_CHECKS,
@@ -165,6 +291,7 @@ TABLES: tuple[str, ...] = (
     TABLE_ERROR_BY_SLICE,
     TABLE_FEATURE_IMPORTANCE,
     TABLE_TIMINGS,
+    TABLE_TEST_RESIDUAL_SUMMARY,
 )
 
 PREDICTIONS_TEST = "test_predictions.csv"
@@ -181,6 +308,10 @@ FIGURE_BASELINE_VS_TUNED = "06_baseline_vs_tuned.png"
 FIGURE_SEARCH_LEARNING_RATE = "07_search_val_rmse_vs_learning_rate.png"
 FIGURE_SEARCH_MAX_DEPTH = "08_search_val_rmse_vs_max_depth.png"
 FIGURE_FEATURE_IMPORTANCE = "09_feature_importance.png"
+FIGURE_CV_TRAIN_VS_VALIDATION = "10_cv_train_vs_validation.png"
+FIGURE_CV_METRICS = "11_cv_metrics_baseline_vs_tuned.png"
+FIGURE_SEARCH_RANKED_CANDIDATES = "12_search_ranked_candidates.png"
+FIGURE_TEST_RESIDUAL_HISTOGRAM = "13_test_residual_histogram.png"
 
 FIGURES: tuple[str, ...] = (
     FIGURE_ACTUAL_VS_PREDICTED_OOF,
@@ -192,6 +323,10 @@ FIGURES: tuple[str, ...] = (
     FIGURE_SEARCH_LEARNING_RATE,
     FIGURE_SEARCH_MAX_DEPTH,
     FIGURE_FEATURE_IMPORTANCE,
+    FIGURE_CV_TRAIN_VS_VALIDATION,
+    FIGURE_CV_METRICS,
+    FIGURE_SEARCH_RANKED_CANDIDATES,
+    FIGURE_TEST_RESIDUAL_HISTOGRAM,
 )
 
 MARKER_RELATIVE_PATH = Path("data") / "processed" / "linreg" / "train_raw_features.csv"
@@ -331,3 +466,22 @@ def ensure_output_dirs(paths: XgbPaths) -> None:
         paths.logs_dir,
     ):
         directory.mkdir(parents=True, exist_ok=True)
+
+
+def tune_output_paths(paths: XgbPaths, n_iter: int, overwrite: bool = False) -> XgbPaths:
+    """Return output paths for a tune run.
+
+    A partial search (n_iter different from N_ITER_DEFAULT) goes to
+    artifacts/.../smoke_n<n_iter>/ and outputs/.../smoke_n<n_iter>/ unless
+    overwrite is True. A full search or overwrite uses the given paths.
+    """
+    value = int(n_iter)
+    if overwrite or value == N_ITER_DEFAULT:
+        return paths
+    subfolder = Path(f"smoke_n{value}")
+    return XgbPaths(
+        project_root=paths.project_root,
+        data_dir=paths.data_dir,
+        artifacts_dir=paths.artifacts_dir / subfolder,
+        out_dir=paths.out_dir / subfolder,
+    )

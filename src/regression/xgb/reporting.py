@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import shutil
 import time
 from pathlib import Path
@@ -31,15 +32,18 @@ from .config import (
     FIGURE_SEARCH_LEARNING_RATE,
     FIGURE_SEARCH_MAX_DEPTH,
     GROUP_COLUMN,
+    LARGE_ERROR_THRESHOLDS,
     MODEL_FEATURES,
     N_ADR_BANDS,
     N_ITER_DEFAULT,
     N_SPLITS,
     PREDICTIONS_OOF,
     PREDICTIONS_TEST,
+    TABLE_CV_COMPARISON,
     TABLE_ERROR_BY_SLICE,
     TABLE_FEATURE_IMPORTANCE,
     TABLE_SEARCH_RESULTS,
+    TABLE_TEST_RESIDUAL_SUMMARY,
     TABLE_TIMINGS,
     TARGET_COLUMN,
     XgbPaths,
@@ -60,6 +64,7 @@ from .logging_utils import (
     get_versions,
     iso_now,
     log_table,
+    read_json,
     relative_display,
 )
 from .training import (
@@ -73,6 +78,112 @@ from .training import (
     run_tune,
     save_metadata,
 )
+
+CV_TITLE_PREFIX = "CV (5 group folds, validation):"
+TEST_TITLE_PREFIX = "TEST (diagnostic, not used for selection):"
+FULL_TRAIN_TITLE_PREFIX = "FULL-TRAIN MODEL:"
+
+FIGURE_CV_TRAIN_VS_VALIDATION = "10_cv_train_vs_validation.png"
+FIGURE_CV_METRICS_BASELINE_VS_TUNED = "11_cv_metrics_baseline_vs_tuned.png"
+FIGURE_SEARCH_RANKED_CANDIDATES = "12_search_ranked_candidates.png"
+FIGURE_TEST_RESIDUAL_HISTOGRAM = "13_test_residual_histogram.png"
+
+
+def _to_int_or_none(value: Any) -> Optional[int]:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def read_search_status(paths: XgbPaths) -> tuple[Optional[bool], Optional[int]]:
+    """Read whether the recorded tuning run was the full search.
+
+    Returns (search_is_full, n_iter). Missing or old metadata is handled without
+    crashing: the flag is derived from the recorded n_iter, the last tune entry
+    in run_manifest.json, or the row count of 06_search_results.csv. If nothing
+    is known, returns (None, None).
+    """
+    n_iter: Optional[int] = None
+    flag: Optional[bool] = None
+
+    metadata = load_metadata(paths.metadata_path)
+    if metadata:
+        tuning = metadata.get("tuning") if isinstance(metadata.get("tuning"), dict) else {}
+        n_iter = _to_int_or_none(tuning.get("n_iter", metadata.get("n_iter")))
+        raw_flag = tuning.get("search_is_full", metadata.get("search_is_full"))
+        if isinstance(raw_flag, bool):
+            flag = raw_flag
+
+    if n_iter is None or flag is None:
+        manifest = read_json(paths.run_manifest_path, default=None)
+        if isinstance(manifest, dict) and isinstance(manifest.get("runs"), list):
+            for entry in reversed(manifest["runs"]):
+                if not isinstance(entry, dict) or entry.get("command") != "tune":
+                    continue
+                settings = entry.get("settings") if isinstance(entry.get("settings"), dict) else {}
+                if n_iter is None:
+                    n_iter = _to_int_or_none(entry.get("n_iter", settings.get("n_iter")))
+                if flag is None:
+                    raw_flag = entry.get("search_is_full", settings.get("search_is_full"))
+                    if isinstance(raw_flag, bool):
+                        flag = raw_flag
+                break
+
+    search_path = paths.table(TABLE_SEARCH_RESULTS)
+    row_count: Optional[int] = None
+    if search_path.is_file():
+        try:
+            row_count = int(len(pd.read_csv(search_path)))
+        except Exception:
+            row_count = None
+
+    if n_iter is None and row_count is not None:
+        n_iter = row_count
+    if flag is None:
+        if n_iter is not None:
+            flag = int(n_iter) == N_ITER_DEFAULT
+        elif row_count is not None:
+            flag = row_count == N_ITER_DEFAULT
+    if flag is None and n_iter is None:
+        return None, None
+    if n_iter is None and flag is True:
+        n_iter = N_ITER_DEFAULT
+    if flag is not None and n_iter is not None:
+        flag = int(n_iter) == N_ITER_DEFAULT
+    return flag, n_iter
+
+
+def _search_guard(
+    command: str,
+    paths: XgbPaths,
+    allow_partial_search: bool,
+    logger: logging.Logger,
+) -> tuple[str, Optional[bool], Optional[int]]:
+    status, n_iter = read_search_status(paths)
+    if status is False:
+        recorded = f"n_iter={n_iter}" if n_iter is not None else "n_iter unknown"
+        if not allow_partial_search:
+            raise RuntimeError(
+                f"{command} stopped: metadata records a partial search ({recorded}; "
+                f"the full search uses n_iter={N_ITER_DEFAULT}). "
+                "Run 'python -m src.regression.xgb tune' (full search) first, or pass "
+                "--allow-partial-search to continue with diagnostic output only."
+            )
+        logger.warning(
+            f"PARTIAL SEARCH: {command} continues with --allow-partial-search "
+            f"({recorded} of {N_ITER_DEFAULT})."
+        )
+        return f" [PARTIAL SEARCH: {recorded} of {N_ITER_DEFAULT}]", status, n_iter
+    return "", status, n_iter
+
+
+def _require_columns(table: pd.DataFrame, columns: Sequence[str], label: str) -> None:
+    missing = [column for column in columns if column not in table.columns]
+    if missing:
+        raise ValueError(f"{label} is missing columns: {missing}")
 
 
 def make_tuned_model_from_best_params(best_params: Mapping[str, Any]) -> XGBRegressor:
@@ -204,6 +315,46 @@ def build_error_by_slice_table(oof: pd.DataFrame, train: pd.DataFrame) -> pd.Dat
     for code, category in enumerate(bands.cat.categories):
         add("adr_band", str(category), band_codes == code)
     return pd.DataFrame(rows, columns=["dimension", "slice", "n_rows", "mae", "rmse", "bias"])
+
+
+def build_test_residual_summary(test_predictions: pd.DataFrame) -> pd.DataFrame:
+    """Per-model test residual summary and large-error counts (diagnostic only).
+
+    Errors are predicted - actual. Counts and shares use strict "> threshold".
+    """
+    _require_columns(
+        test_predictions,
+        ["error_baseline", "error_tuned"],
+        "test predictions table",
+    )
+    rows: list[dict[str, Any]] = []
+    for model_name, column in (("baseline", "error_baseline"), ("tuned", "error_tuned")):
+        errors = pd.to_numeric(test_predictions[column], errors="coerce").to_numpy(dtype=float)
+        if errors.size == 0:
+            raise ValueError("test predictions table must not be empty.")
+        if not np.isfinite(errors).all():
+            raise ValueError(f"Column {column!r} contains missing or non-finite values.")
+        absolute = np.abs(errors)
+        row: dict[str, Any] = {
+            "model": model_name,
+            "n": int(errors.size),
+            "mean_error": float(np.mean(errors)),
+            "std_error": float(np.std(errors, ddof=0)),
+            "min": float(np.min(errors)),
+            "q1": float(np.quantile(errors, 0.25)),
+            "median": float(np.quantile(errors, 0.50)),
+            "q3": float(np.quantile(errors, 0.75)),
+            "max": float(np.max(errors)),
+            "mae": float(np.mean(absolute)),
+            "rmse": float(math.sqrt(float(np.mean(np.square(errors))))),
+        }
+        for threshold in LARGE_ERROR_THRESHOLDS:
+            label = str(int(threshold)) if float(threshold).is_integer() else str(threshold)
+            mask = absolute > float(threshold)
+            row[f"n_abs_error_gt_{label}"] = int(mask.sum())
+            row[f"share_abs_error_gt_{label}"] = float(mask.mean())
+        rows.append(row)
+    return pd.DataFrame(rows, columns=list(rows[0].keys()))
 
 
 def map_encoded_to_original(preprocessor: ColumnTransformer, encoded_names: Sequence[str]) -> list[str]:
@@ -408,6 +559,7 @@ def plot_baseline_vs_tuned_bars(
     baseline_metrics: Mapping[str, float],
     tuned_metrics: Mapping[str, float],
     path: Path,
+    title: Optional[str] = None,
 ) -> Path:
     fig, axes = plt.subplots(1, 2, figsize=(9.0, 4.5))
     positions = np.arange(2)
@@ -419,7 +571,6 @@ def plot_baseline_vs_tuned_bars(
     axes[0].set_xticks(positions)
     axes[0].set_xticklabels(["MAE", "RMSE"])
     axes[0].set_ylabel("Error (price units)")
-    axes[0].set_title("Test MAE and RMSE")
     axes[0].legend()
     axes[1].bar(
         ["Baseline", "Tuned"],
@@ -427,8 +578,7 @@ def plot_baseline_vs_tuned_bars(
         color=["#4c72b0", "#dd8452"],
     )
     axes[1].set_ylabel("R2 (unitless)")
-    axes[1].set_title("Test R2")
-    fig.suptitle("Baseline vs tuned model on the test set")
+    fig.suptitle(title or f"{TEST_TITLE_PREFIX} baseline vs tuned model on the test set")
     return _save_figure(fig, path)
 
 
@@ -455,20 +605,212 @@ def plot_search_scatter(
     return _save_figure(fig, path)
 
 
-def plot_feature_importance(importance_table: pd.DataFrame, path: Path) -> Path:
+def plot_feature_importance(
+    importance_table: pd.DataFrame,
+    path: Path,
+    title: Optional[str] = None,
+) -> Path:
     aggregated = (
         importance_table.loc[importance_table["level"] == "aggregated"]
         .sort_values("gain", ascending=True, kind="mergesort")
     )
     fig, ax = plt.subplots(figsize=(8.0, 6.0))
     ax.barh(aggregated["feature"].astype(str), aggregated["gain"].astype(float), color="#4c72b0")
-    ax.set_title("Tuned model gain importance aggregated to original features")
+    ax.set_title(title or f"{FULL_TRAIN_TITLE_PREFIX} tuned model gain importance aggregated to original features")
     ax.set_xlabel("Total gain (sum of encoded-column gain, unitless)")
     ax.set_ylabel("Original feature")
     return _save_figure(fig, path)
 
 
-def run_report(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> dict[str, Any]:
+def plot_cv_train_vs_validation(cv_table: pd.DataFrame, path: Path, title: str) -> Path:
+    """Train vs validation mean RMSE bars per model with std error bars and gap notes."""
+    _require_columns(
+        cv_table,
+        [
+            "model",
+            "train_rmse_mean",
+            "train_rmse_std",
+            "val_rmse_mean",
+            "val_rmse_std",
+            "gap_rmse",
+        ],
+        "CV comparison table",
+    )
+    indexed = cv_table.assign(model=cv_table["model"].astype(str)).set_index("model")
+    models = [model for model in ("baseline", "tuned") if model in indexed.index]
+    if len(models) != 2:
+        raise ValueError("CV comparison table must have baseline and tuned rows.")
+    train_values = [float(indexed.loc[model, "train_rmse_mean"]) for model in models]
+    train_std = [float(indexed.loc[model, "train_rmse_std"]) for model in models]
+    val_values = [float(indexed.loc[model, "val_rmse_mean"]) for model in models]
+    val_std = [float(indexed.loc[model, "val_rmse_std"]) for model in models]
+    gaps = [float(indexed.loc[model, "gap_rmse"]) for model in models]
+
+    positions = np.arange(len(models))
+    width = 0.35
+    fig, ax = plt.subplots(figsize=(7.2, 4.8))
+    ax.bar(
+        positions - width / 2,
+        train_values,
+        width,
+        yerr=train_std,
+        capsize=4,
+        label="Train RMSE (mean +/- std)",
+        color="#4c72b0",
+    )
+    ax.bar(
+        positions + width / 2,
+        val_values,
+        width,
+        yerr=val_std,
+        capsize=4,
+        label="Validation RMSE (mean +/- std)",
+        color="#dd8452",
+    )
+    for position, train_value, val_value, train_sd, val_sd, gap in zip(
+        positions, train_values, val_values, train_std, val_std, gaps
+    ):
+        top = max(train_value + train_sd, val_value + val_sd)
+        ax.annotate(
+            f"gap (val - train) = {gap:.4f}",
+            xy=(float(position), float(top)),
+            xytext=(0, 6),
+            textcoords="offset points",
+            ha="center",
+            fontsize=8,
+        )
+    ax.set_xticks(positions)
+    ax.set_xticklabels([model.capitalize() for model in models])
+    ax.set_ylabel("RMSE (price units)")
+    ax.set_title(title)
+    ax.margins(y=0.15)
+    ax.legend()
+    return _save_figure(fig, path)
+
+
+def plot_cv_metrics_baseline_vs_tuned(cv_table: pd.DataFrame, path: Path, title: str) -> Path:
+    """Three validation panels (MAE, RMSE, R2) with fold mean +/- std per model."""
+    metrics = (
+        ("mae", "Validation MAE (price units)"),
+        ("rmse", "Validation RMSE (price units)"),
+        ("r2", "Validation R2 (unitless)"),
+    )
+    required = ["model"]
+    for metric, _ in metrics:
+        required.extend([f"val_{metric}_mean", f"val_{metric}_std"])
+    _require_columns(cv_table, required, "CV comparison table")
+    indexed = cv_table.assign(model=cv_table["model"].astype(str)).set_index("model")
+    models = [model for model in ("baseline", "tuned") if model in indexed.index]
+    if len(models) != 2:
+        raise ValueError("CV comparison table must have baseline and tuned rows.")
+
+    positions = np.arange(len(models))
+    colors = ["#4c72b0", "#dd8452"]
+    fig, axes = plt.subplots(1, 3, figsize=(11.5, 4.2))
+    for ax, (metric, y_label) in zip(axes, metrics):
+        means = [float(indexed.loc[model, f"val_{metric}_mean"]) for model in models]
+        stds = [float(indexed.loc[model, f"val_{metric}_std"]) for model in models]
+        ax.bar(positions, means, width=0.6, yerr=stds, capsize=4, color=colors[: len(models)])
+        ax.set_xticks(positions)
+        ax.set_xticklabels([model.capitalize() for model in models])
+        ax.set_ylabel(y_label)
+    fig.suptitle(title)
+    return _save_figure(fig, path)
+
+
+def plot_search_ranked_candidates(
+    search_table: pd.DataFrame,
+    baseline_val_rmse: float,
+    path: Path,
+    title: str,
+) -> Path:
+    """All searched candidates ranked by validation RMSE, with std error bars."""
+    _require_columns(search_table, ["val_rmse", "val_rmse_std"], "search results table")
+    data = pd.DataFrame({
+        "val_rmse": pd.to_numeric(search_table["val_rmse"], errors="coerce"),
+        "val_rmse_std": pd.to_numeric(search_table["val_rmse_std"], errors="coerce"),
+    }).dropna(subset=["val_rmse"])
+    if len(data) == 0:
+        raise ValueError("Search results table has no validation RMSE values.")
+    data = data.sort_values("val_rmse", kind="mergesort").reset_index(drop=True)
+    std_values = data["val_rmse_std"].fillna(0.0).to_numpy(dtype=float)
+    positions = np.arange(1, len(data) + 1)
+
+    fig, ax = plt.subplots(figsize=(8.2, 4.8))
+    ax.errorbar(
+        positions,
+        data["val_rmse"].to_numpy(dtype=float),
+        yerr=std_values,
+        fmt="o",
+        markersize=5,
+        capsize=2,
+        color="#4c72b0",
+        label="Sampled configuration (mean +/- std)",
+    )
+    ax.errorbar(
+        [1],
+        [float(data.loc[0, "val_rmse"])],
+        yerr=[float(std_values[0])],
+        fmt="*",
+        markersize=14,
+        capsize=3,
+        color="#c44e52",
+        label="Best configuration",
+    )
+    ax.axhline(
+        float(baseline_val_rmse),
+        color="black",
+        linestyle="--",
+        linewidth=1.0,
+        label="Baseline validation RMSE",
+    )
+    ax.set_xlabel("Candidate rank (1 = best validation RMSE)")
+    ax.set_ylabel("Validation RMSE (price units)")
+    ax.set_title(f"{title} (n = {len(data)} candidates)")
+    ax.legend()
+    return _save_figure(fig, path)
+
+
+def plot_test_residual_histogram(test_predictions: pd.DataFrame, path: Path, title: str) -> Path:
+    """Overlaid test residual histograms (baseline and tuned) with zero and mean lines."""
+    _require_columns(
+        test_predictions,
+        ["error_baseline", "error_tuned"],
+        "test predictions table",
+    )
+    baseline_errors = pd.to_numeric(test_predictions["error_baseline"], errors="coerce").to_numpy(dtype=float)
+    tuned_errors = pd.to_numeric(test_predictions["error_tuned"], errors="coerce").to_numpy(dtype=float)
+    if baseline_errors.size == 0 or tuned_errors.size == 0:
+        raise ValueError("test predictions table must not be empty.")
+    if not (np.isfinite(baseline_errors).all() and np.isfinite(tuned_errors).all()):
+        raise ValueError("test prediction residuals contain missing or non-finite values.")
+    baseline_mean = float(np.mean(baseline_errors))
+    tuned_mean = float(np.mean(tuned_errors))
+
+    fig, ax = plt.subplots(figsize=(7.2, 4.8))
+    ax.hist(
+        [baseline_errors, tuned_errors],
+        bins=60,
+        label=["Baseline residuals", "Tuned residuals"],
+        color=["#4c72b0", "#dd8452"],
+        alpha=0.55,
+        edgecolor="white",
+    )
+    ax.axvline(0.0, color="black", linestyle=":", linewidth=1.2, label="Zero error")
+    ax.axvline(baseline_mean, color="#4c72b0", linestyle="--", linewidth=1.2, label=f"Baseline mean = {baseline_mean:.3f}")
+    ax.axvline(tuned_mean, color="#dd8452", linestyle="--", linewidth=1.2, label=f"Tuned mean = {tuned_mean:.3f}")
+    ax.set_title(title)
+    ax.set_xlabel("Residual = predicted - actual ADR (price units)")
+    ax.set_ylabel("Number of bookings")
+    ax.legend()
+    return _save_figure(fig, path)
+
+
+def run_report(
+    paths: XgbPaths,
+    logger: Optional[logging.Logger] = None,
+    allow_partial_search: bool = False,
+) -> dict[str, Any]:
     """Regenerate OOF/test predictions, diagnostic tables and figures from saved artifacts.
 
     Reads the tuned pipeline and best params from metadata.json. OOF predictions use
@@ -477,6 +819,9 @@ def run_report(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> dict
     """
     logger = logger or get_logger()
     ensure_output_dirs(paths)
+    title_suffix, search_is_full, search_n_iter = _search_guard(
+        "report", paths, allow_partial_search, logger
+    )
     if not paths.baseline_pipeline_path.is_file():
         raise FileNotFoundError("Baseline pipeline is missing. Run 'python -m src.regression.xgb baseline' first.")
     if not paths.tuned_pipeline_path.is_file():
@@ -491,6 +836,9 @@ def run_report(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> dict
     search_results_path = paths.table(TABLE_SEARCH_RESULTS)
     if not search_results_path.is_file():
         raise FileNotFoundError("Search results table is missing. Run 'python -m src.regression.xgb tune' first.")
+    cv_comparison_path = paths.table(TABLE_CV_COMPARISON)
+    if not cv_comparison_path.is_file():
+        raise FileNotFoundError("CV comparison table is missing. Run 'python -m src.regression.xgb tune' first.")
 
     started = time.perf_counter()
     train = load_train_raw(paths)
@@ -534,6 +882,16 @@ def run_report(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> dict
         f"RMSE={tuned_metrics['rmse']:.4f} R2={tuned_metrics['r2']:.4f}"
     )
 
+    saved_test_predictions = pd.read_csv(test_path)
+    residual_summary = build_test_residual_summary(saved_test_predictions)
+    residual_summary_path = paths.table(TABLE_TEST_RESIDUAL_SUMMARY)
+    write_table(residual_summary, residual_summary_path)
+    log_table(
+        logger,
+        residual_summary,
+        title="Test residual summary (diagnostic only; error = predicted - actual):",
+    )
+
     error_slice_table = build_error_by_slice_table(oof_table, train)
     error_slice_path = paths.table(TABLE_ERROR_BY_SLICE)
     write_table(error_slice_table, error_slice_path)
@@ -554,49 +912,92 @@ def run_report(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> dict
     )
 
     search_results = pd.read_csv(search_results_path)
+    cv_comparison = pd.read_csv(cv_comparison_path)
+    baseline_rows = cv_comparison.loc[
+        cv_comparison["model"].astype(str) == "baseline", "val_rmse_mean"
+    ]
+    if len(baseline_rows) == 0:
+        raise ValueError("CV comparison table has no baseline row; cannot draw the baseline line.")
+    baseline_val_rmse = float(baseline_rows.iloc[0])
+
     figures_start = time.perf_counter()
     actual_oof = oof_table["adr_actual"].to_numpy(dtype=float)
     pred_oof = oof_table["pred_tuned"].to_numpy(dtype=float)
     residual_oof = pred_oof - actual_oof
     figure_paths = [
         plot_actual_vs_predicted(
-            actual_oof, pred_oof,
+            actual_oof,
+            pred_oof,
             paths.figure(FIGURE_ACTUAL_VS_PREDICTED_OOF),
-            "Out-of-fold actual vs predicted ADR (tuned model)",
+            f"{CV_TITLE_PREFIX} out-of-fold actual vs predicted ADR (tuned model){title_suffix}",
         ),
         plot_actual_vs_predicted(
-            y_test, tuned_test_pred,
+            y_test,
+            tuned_test_pred,
             paths.figure(FIGURE_ACTUAL_VS_PREDICTED_TEST),
-            "Test actual vs predicted ADR (tuned model)",
+            f"{TEST_TITLE_PREFIX} actual vs predicted ADR (tuned model){title_suffix}",
         ),
         plot_residual_histogram(
-            residual_oof, paths.figure(FIGURE_RESIDUAL_HISTOGRAM),
-            "Out-of-fold residual distribution (tuned model)",
+            residual_oof,
+            paths.figure(FIGURE_RESIDUAL_HISTOGRAM),
+            f"{CV_TITLE_PREFIX} out-of-fold residual distribution (tuned model){title_suffix}",
         ),
         plot_residual_vs_predicted(
-            pred_oof, residual_oof,
+            pred_oof,
+            residual_oof,
             paths.figure(FIGURE_RESIDUAL_VS_PREDICTED),
-            "Out-of-fold residuals vs predicted ADR (tuned model)",
+            f"{CV_TITLE_PREFIX} out-of-fold residuals vs predicted ADR (tuned model){title_suffix}",
         ),
         plot_error_by_month(
-            error_slice_table, paths.figure(FIGURE_ERROR_BY_MONTH),
-            "Out-of-fold MAE by arrival month (tuned model)",
+            error_slice_table,
+            paths.figure(FIGURE_ERROR_BY_MONTH),
+            f"{CV_TITLE_PREFIX} out-of-fold MAE by arrival month (tuned model){title_suffix}",
         ),
         plot_baseline_vs_tuned_bars(
-            baseline_metrics, tuned_metrics, paths.figure(FIGURE_BASELINE_VS_TUNED),
+            baseline_metrics,
+            tuned_metrics,
+            paths.figure(FIGURE_BASELINE_VS_TUNED),
+            title=f"{TEST_TITLE_PREFIX} baseline vs tuned model on the test set{title_suffix}",
         ),
         plot_search_scatter(
-            search_results, "model__learning_rate", "Learning rate (model__learning_rate)",
+            search_results,
+            "model__learning_rate",
+            "Learning rate (model__learning_rate)",
             paths.figure(FIGURE_SEARCH_LEARNING_RATE),
-            "Search results: validation RMSE vs learning rate",
+            f"{CV_TITLE_PREFIX} search results: validation RMSE vs learning rate{title_suffix}",
         ),
         plot_search_scatter(
-            search_results, "model__max_depth", "Max depth (model__max_depth)",
+            search_results,
+            "model__max_depth",
+            "Max depth (model__max_depth)",
             paths.figure(FIGURE_SEARCH_MAX_DEPTH),
-            "Search results: validation RMSE vs max depth",
+            f"{CV_TITLE_PREFIX} search results: validation RMSE vs max depth{title_suffix}",
         ),
         plot_feature_importance(
-            importance_table, paths.figure(FIGURE_FEATURE_IMPORTANCE),
+            importance_table,
+            paths.figure(FIGURE_FEATURE_IMPORTANCE),
+            f"{FULL_TRAIN_TITLE_PREFIX} tuned model gain importance aggregated to original features{title_suffix}",
+        ),
+        plot_cv_train_vs_validation(
+            cv_comparison,
+            paths.figure(FIGURE_CV_TRAIN_VS_VALIDATION),
+            f"{CV_TITLE_PREFIX} train vs validation RMSE (baseline and tuned){title_suffix}",
+        ),
+        plot_cv_metrics_baseline_vs_tuned(
+            cv_comparison,
+            paths.figure(FIGURE_CV_METRICS_BASELINE_VS_TUNED),
+            f"{CV_TITLE_PREFIX} validation MAE, RMSE and R2 (baseline vs tuned){title_suffix}",
+        ),
+        plot_search_ranked_candidates(
+            search_results,
+            baseline_val_rmse,
+            paths.figure(FIGURE_SEARCH_RANKED_CANDIDATES),
+            f"{CV_TITLE_PREFIX} search results ranked by validation RMSE{title_suffix}",
+        ),
+        plot_test_residual_histogram(
+            saved_test_predictions,
+            paths.figure(FIGURE_TEST_RESIDUAL_HISTOGRAM),
+            f"{TEST_TITLE_PREFIX} residual distribution (baseline and tuned){title_suffix}",
         ),
     ]
     figures_seconds = time.perf_counter() - figures_start
@@ -615,12 +1016,15 @@ def run_report(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> dict
         "oof_refits_seconds": oof_seconds,
         "test_predict_seconds": test_predict_seconds,
         "figures_seconds": figures_seconds,
+        "search_is_full": search_is_full,
+        "n_iter": search_n_iter,
+        "partial_search_output": bool(search_is_full is False),
         "figures": [relative_display(figure_path, paths.project_root) for figure_path in figure_paths],
         "note": (
             "OOF predictions use the shared GroupKFold folds; each train row is predicted by a model "
             f"that did not train on it ({N_SPLITS} baseline refits + {N_SPLITS} tuned refits from "
-            "metadata.json best_params). Error-by-slice and importance tables are diagnostic only. "
-            "Test targets are read by evaluate and report only."
+            "metadata.json best_params). Error-by-slice, residual-summary and importance tables are "
+            "diagnostic only. Test targets are read by evaluate and report only."
         ),
     }
     save_metadata(paths.metadata_path, metadata)
@@ -639,6 +1043,7 @@ def run_report(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> dict
     outputs = [
         relative_display(oof_path, paths.project_root),
         relative_display(test_path, paths.project_root),
+        relative_display(residual_summary_path, paths.project_root),
         relative_display(error_slice_path, paths.project_root),
         relative_display(importance_path, paths.project_root),
         relative_display(paths.metadata_path, paths.project_root),
@@ -649,6 +1054,11 @@ def run_report(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> dict
         "git_sha": get_git_sha(paths.project_root),
         "versions": get_versions(),
         "data": {"train_rows": int(len(train)), "test_rows": int(len(test)), "oof_rows": int(len(oof_table))},
+        "settings": {
+            "allow_partial_search": bool(allow_partial_search),
+            "search_is_full": search_is_full,
+            "n_iter": search_n_iter,
+        },
         "fit_times_seconds": {"oof_refits_seconds": oof_seconds},
         "predict_seconds": test_predict_seconds,
         "duration_seconds": elapsed,
@@ -657,6 +1067,7 @@ def run_report(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> dict
     return {
         "oof_path": oof_path,
         "test_predictions_path": test_path,
+        "test_residual_summary_path": residual_summary_path,
         "error_by_slice_path": error_slice_path,
         "feature_importance_path": importance_path,
         "figure_paths": figure_paths,
@@ -664,13 +1075,20 @@ def run_report(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> dict
     }
 
 
-def run_publish(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> dict[str, Any]:
+def run_publish(
+    paths: XgbPaths,
+    logger: Optional[logging.Logger] = None,
+    allow_partial_search: bool = False,
+) -> dict[str, Any]:
     """Copy tables/*.csv and figures/*.png into docs/regression/xgboost/results/.
 
     Prediction files are never copied. Existing files with the same name are replaced.
     """
     logger = logger or get_logger()
     ensure_output_dirs(paths)
+    _title_suffix, search_is_full, search_n_iter = _search_guard(
+        "publish", paths, allow_partial_search, logger
+    )
     started = time.perf_counter()
     tables = sorted(paths.tables_dir.glob("*.csv")) if paths.tables_dir.is_dir() else []
     figures = sorted(paths.figures_dir.glob("*.png")) if paths.figures_dir.is_dir() else []
@@ -710,6 +1128,11 @@ def run_publish(paths: XgbPaths, logger: Optional[logging.Logger] = None) -> dic
         "git_sha": get_git_sha(paths.project_root),
         "versions": get_versions(),
         "data": {"tables": len(tables), "figures": len(figures)},
+        "settings": {
+            "allow_partial_search": bool(allow_partial_search),
+            "search_is_full": search_is_full,
+            "n_iter": search_n_iter,
+        },
         "fit_times_seconds": {},
         "duration_seconds": elapsed,
         "outputs": [row["target"] for row in rows],
@@ -733,6 +1156,11 @@ def run_all(
 ) -> dict[str, Any]:
     """Run check, baseline, tune, evaluate, report and publish in this order."""
     logger = logger or get_logger()
+    if int(n_iter) != N_ITER_DEFAULT:
+        raise ValueError(
+            f"'all' needs the full search (n_iter={N_ITER_DEFAULT}); got n_iter={n_iter}. "
+            "Run 'tune --n-iter N' alone for a smoke test, or omit --n-iter for the full pipeline."
+        )
     logger.info("=== all: check ===")
     run_check(paths, logger)
     logger.info("=== all: baseline ===")

@@ -9,6 +9,9 @@ from sklearn.mixture import GaussianMixture
 from src.clustering.evaluate_internal import evaluate_internal
 from src.clustering.preprocessing import prepare_clustering_data
 from src.clustering.preprocessing2 import prepare_clustering_data2
+from src.clustering.preprocessing3 import prepare_clustering_data3
+from src.clustering.preprocessing4 import prepare_clustering_data4
+from src.clustering.preprocessing4_pca import prepare_clustering_data4_pca
 from src.clustering.preprocessing_nodup import prepare_clustering_data_NODUP
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -18,6 +21,9 @@ PREPROCESSOR_REGISTRY = {
     "preprocessingmain": prepare_clustering_data,
     "preprocessing2": prepare_clustering_data2,
     "NODUP": prepare_clustering_data_NODUP,
+    "preprocessing3": prepare_clustering_data3,
+    "preprocessing4": prepare_clustering_data4,
+    "preprocessing4_pca": prepare_clustering_data4_pca,
 }
 
 
@@ -164,6 +170,11 @@ def run_tuned_gmm(
         save_pca_plot=save_pca_plot,
     )
 
+    if "total_nights" not in df.columns:
+        df["total_nights"] = (
+            df["StaysInWeekendNights"] + df["StaysInWeekNights"]
+        )
+
     summary = (
         df.assign(cluster=best_labels)
         .groupby("cluster")[["LeadTime", "ADR", "total_nights"]]
@@ -186,7 +197,7 @@ if __name__ == "__main__":
     )
 
     # 2. Additional preprocessing variants (logged to CSV for comparison without overwriting artifact)
-    for variant in ["preprocessing2", "NODUP"]:
+    for variant in ["preprocessing2", "NODUP", "preprocessing3", "preprocessing4", "preprocessing4_pca"]:
         run_tuned_gmm(
             prep_variant=variant,
             save_to_csv=True,
