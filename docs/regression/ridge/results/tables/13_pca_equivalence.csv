@@ -1,0 +1,2 @@
+comparison,max_abs_diff_sqrt,max_abs_diff_adr,tolerance,passed,detail
+linear_vs_linear_pca_train_oof,9.237055564881302e-14,2.0321522242738865e-12,1e-06,yes,"alpha=1.0, solver=cholesky, n_components=6; train-only OOF predictions"

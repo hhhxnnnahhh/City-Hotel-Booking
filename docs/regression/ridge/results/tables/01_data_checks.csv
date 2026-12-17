@@ -1,0 +1,15 @@
+check,variant,value,detail
+train_rows,,62662,data/processed/linreg/train_raw_features.csv
+train_columns,,21,expected 21: model features + ADR + dup_group
+train_missing_cells,,0,none
+duplicate_groups,,39587,unique values of dup_group
+adr_min,,0.0,train only
+adr_max,,510.0,train only
+adr_mean,,106.50443394720884,train only
+test_file_header_ok,,yes,"header only, no target values read; columns=20"
+preprocessing_config_loaded,,yes,data/processed/linreg/preprocessing_config.json
+pca_config_loaded,,yes,data/processed/linreg/pca_preprocessing_config.json
+preprocessor_columns_match,linear,yes,template_columns=19; missing=[]; extra=[]
+preprocessor_transform_head,linear,ok,"fit_transform ok, output shape=(500, 23)"
+preprocessor_columns_match,linear_pca,yes,template_columns=19; missing=[]; extra=[]
+preprocessor_transform_head,linear_pca,ok,"fit_transform ok, output shape=(500, 22)"

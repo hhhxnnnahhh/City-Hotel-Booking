@@ -1,0 +1,17 @@
+command,step,seconds
+baseline,linear_cv_seconds,6.511577800003579
+baseline,linear_final_fit_seconds,3.77200769999763
+baseline,linear_pca_cv_seconds,8.46733729999687
+baseline,linear_pca_final_fit_seconds,3.5736628000013297
+baseline,solver_check_seconds,4.007559899997432
+baseline,pca_equivalence_seconds,0.0004591999895637855
+tune,linear_search_seconds,153.9826449999964
+tune,linear_tuned_cv_seconds,5.020488800000749
+tune,linear_pca_search_seconds,487.31998020000174
+tune,linear_pca_tuned_cv_seconds,5.352127200007089
+evaluate,predict_seconds,0.35343570000259206
+predict,predict_seconds,0.03983140000491403
+report,oof_refits_seconds,12.458887400003732
+report,test_predict_seconds,0.290716200004681
+report,figures_seconds,4.195219699991867
+report,total_seconds,18.20488249999471

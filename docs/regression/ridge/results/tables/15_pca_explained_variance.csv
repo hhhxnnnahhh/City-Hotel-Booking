@@ -1,0 +1,12 @@
+row_type,component,explained_variance_ratio,cumulative_explained_variance,loading_LeadTime,loading_total_nights,loading_Adults,loading_Children,loading_Babies,loading_ArrivalDateYear,alpha,n_components,val_mae,val_rmse,val_r2,detail
+explained_variance,pca0,0.236018,0.236018,0.581499,0.574386,0.497844,0.041889,-0.02946,0.285427,,,,,,from pca_explained_variance.csv
+explained_variance,pca1,0.175609,0.411628,-0.205847,0.028715,-0.060927,0.774673,0.439697,0.399548,,,,,,from pca_explained_variance.csv
+explained_variance,pca2,0.166617,0.578245,0.019212,0.103665,0.1814,-0.232507,0.83986,-0.443345,,,,,,from pca_explained_variance.csv
+explained_variance,pca3,0.15463,0.732875,-0.094529,-0.291564,0.084589,-0.535946,0.260738,0.737345,,,,,,from pca_explained_variance.csv
+explained_variance,pca4,0.142501,0.875376,-0.328696,-0.354555,0.841127,0.142121,-0.154809,-0.120789,,,,,,from pca_explained_variance.csv
+explained_variance,pca5,0.124624,1.0,0.708618,-0.669172,-0.029707,0.191393,0.092106,-0.063807,,,,,,from pca_explained_variance.csv
+cv_global_best_alpha,,,,,,,,,,1.7782794100389228,6,13.917642669840939,20.3610871228374,0.7164866785939766,best overall linear_pca configuration (lowest validation RMSE)
+cv_best_alpha_for_k,,,,,,,,,,1.7782794100389228,3,15.421914989634024,22.155201717635244,0.6644764572810087,best alpha for fixed n_components=3
+cv_best_alpha_for_k,,,,,,,,,,1.7782794100389228,4,14.99857077931972,21.632850542242636,0.6801018252557868,best alpha for fixed n_components=4
+cv_best_alpha_for_k,,,,,,,,,,1.0,5,14.30602321454433,20.871857001154446,0.7020679117973215,best alpha for fixed n_components=5
+cv_best_alpha_for_k,,,,,,,,,,1.7782794100389228,6,13.917642669840939,20.3610871228374,0.7164866785939766,best alpha for fixed n_components=6

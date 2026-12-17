@@ -31,6 +31,9 @@ PCA_N_COMPONENTS_GRID: tuple[int, ...] = (3, 4, 5, 6)
 PCA_EQUIVALENCE_TOLERANCE = 1e-6
 ALPHA_GRID_SIZE = 25
 
+N_ADR_BANDS = 5
+LARGE_ERROR_THRESHOLDS: tuple[int, ...] = (20, 50)
+
 PARAM_ALPHA = "regressor__model__alpha"
 PARAM_N_COMPONENTS = "regressor__preprocessor__pca__pca__n_components"
 
@@ -212,10 +215,13 @@ TABLE_SEARCH_RESULTS = "06_search_results.csv"
 TABLE_TUNED_CV_FOLDS = "07_tuned_cv_folds.csv"
 TABLE_CV_COMPARISON = "08_cv_comparison.csv"
 TABLE_TEST_METRICS = "09_test_metrics.csv"
+TABLE_ERROR_BY_SLICE = "10_error_by_slice.csv"
+TABLE_COEFFICIENTS = "11_coefficients.csv"
 TABLE_TIMINGS = "12_timings.csv"
 TABLE_PCA_EQUIVALENCE = "13_pca_equivalence.csv"
 TABLE_DIAGNOSTICS = "14_diagnostics.csv"
 TABLE_PCA_EXPLAINED_VARIANCE = "15_pca_explained_variance.csv"
+TABLE_TEST_RESIDUAL_SUMMARY = "16_test_residual_summary.csv"
 
 TABLES: tuple[str, ...] = (
     TABLE_DATA_CHECKS,
@@ -227,14 +233,47 @@ TABLES: tuple[str, ...] = (
     TABLE_TUNED_CV_FOLDS,
     TABLE_CV_COMPARISON,
     TABLE_TEST_METRICS,
+    TABLE_ERROR_BY_SLICE,
+    TABLE_COEFFICIENTS,
     TABLE_TIMINGS,
     TABLE_PCA_EQUIVALENCE,
     TABLE_DIAGNOSTICS,
     TABLE_PCA_EXPLAINED_VARIANCE,
+    TABLE_TEST_RESIDUAL_SUMMARY,
 )
 
+PREDICTIONS_OOF = "oof_predictions.csv"
 PREDICTIONS_TEST = "test_predictions.csv"
 PREDICTIONS_PREFIX = "predictions_"
+
+FIGURE_DPI = 150
+FIGURE_ALPHA_CURVE = "01_alpha_curve.png"
+FIGURE_N_COMPONENTS_CURVE = "02_n_components_curve.png"
+FIGURE_CV_BASELINE_VS_TUNED = "03_cv_baseline_vs_tuned.png"
+FIGURE_CV_TRAIN_VS_VALIDATION = "04_cv_train_vs_validation.png"
+FIGURE_RANKED_CANDIDATES = "05_ranked_candidates.png"
+FIGURE_PCA_SCREE_CUMULATIVE = "06_pca_scree_cumulative.png"
+FIGURE_ACTUAL_VS_PREDICTED_OOF = "07_actual_vs_predicted_oof.png"
+FIGURE_ACTUAL_VS_PREDICTED_TEST = "08_actual_vs_predicted_test.png"
+FIGURE_TEST_RESIDUAL_HISTOGRAM = "09_test_residual_histogram.png"
+FIGURE_RESIDUALS_VS_PREDICTED = "10_residuals_vs_predicted.png"
+FIGURE_ERROR_BY_MONTH = "11_error_by_month.png"
+FIGURE_COEFFICIENTS = "12_coefficients.png"
+
+FIGURES: tuple[str, ...] = (
+    FIGURE_ALPHA_CURVE,
+    FIGURE_N_COMPONENTS_CURVE,
+    FIGURE_CV_BASELINE_VS_TUNED,
+    FIGURE_CV_TRAIN_VS_VALIDATION,
+    FIGURE_RANKED_CANDIDATES,
+    FIGURE_PCA_SCREE_CUMULATIVE,
+    FIGURE_ACTUAL_VS_PREDICTED_OOF,
+    FIGURE_ACTUAL_VS_PREDICTED_TEST,
+    FIGURE_TEST_RESIDUAL_HISTOGRAM,
+    FIGURE_RESIDUALS_VS_PREDICTED,
+    FIGURE_ERROR_BY_MONTH,
+    FIGURE_COEFFICIENTS,
+)
 
 MARKER_RELATIVE_PATH = Path("data") / "processed" / "linreg" / "train_raw_features.csv"
 
@@ -323,11 +362,26 @@ class RidgePaths:
     def run_manifest_path(self) -> Path:
         return self.out_dir / "run_manifest.json"
 
+    @property
+    def docs_results_dir(self) -> Path:
+        return self.project_root / "docs" / "regression" / "ridge" / "results"
+
+    @property
+    def docs_results_tables_dir(self) -> Path:
+        return self.docs_results_dir / "tables"
+
+    @property
+    def docs_results_figures_dir(self) -> Path:
+        return self.docs_results_dir / "figures"
+
     def table(self, name: str) -> Path:
         return self.tables_dir / name
 
     def prediction_file(self, name: str) -> Path:
         return self.predictions_dir / name
+
+    def figure(self, name: str) -> Path:
+        return self.figures_dir / name
 
 
 def _resolve_path(value: Optional[Any], default: Path, project_root: Path) -> Path:

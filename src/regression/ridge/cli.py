@@ -9,6 +9,7 @@ from typing import Optional
 
 from .config import ensure_output_dirs, make_paths
 from .logging_utils import close_logging, iso_now, setup_logging
+from .reporting import run_publish, run_report
 from .training import (
     DEFAULT_MODEL,
     DEFAULT_VARIANT,
@@ -43,7 +44,7 @@ def _add_common_options(subparser: argparse.ArgumentParser) -> None:
         "--out-dir",
         default=None,
         help=(
-            "Folder for tables, predictions, logs and run_manifest.json. "
+            "Folder for tables, predictions, figures, logs and run_manifest.json. "
             "Relative paths resolve against the project root."
         ),
     )
@@ -115,6 +116,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to a JSON file with records (one object, a list, or {'records': [...]}).",
     )
 
+    report = subparsers.add_parser(
+        "report",
+        help=(
+            "Regenerate OOF and extended test predictions, tables 10, 11 and 16, "
+            "and all 12 figures from saved artifacts and tables."
+        ),
+    )
+    _add_common_options(report)
+
+    publish = subparsers.add_parser(
+        "publish",
+        help=(
+            "Copy tables/*.csv and figures/*.png into docs/regression/ridge/results/ "
+            "(prediction files are not copied)."
+        ),
+    )
+    _add_common_options(publish)
+
     return parser
 
 
@@ -160,6 +179,10 @@ def main(argv: Optional[list[str]] = None) -> int:
                 model_name=args.model,
                 logger=logger,
             )
+        elif args.command == "report":
+            run_report(paths, logger)
+        elif args.command == "publish":
+            run_publish(paths, logger)
         else:
             raise ValueError(f"Unknown command: {args.command}")
 

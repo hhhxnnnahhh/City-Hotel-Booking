@@ -1,0 +1,18 @@
+variant,model,diagnostic,value,detail
+linear,baseline,solver_cholesky_vs_svd_fold1_max_abs_diff_sqrt,4.920508445138694e-13,fold 1 validation rows; tolerance=1.000e-06
+linear,baseline,solver_cholesky_vs_svd_fold1_max_abs_diff_adr,9.634959496906959e-12,fold 1 validation rows; tolerance=1.000e-06
+linear,baseline,solver_check_passed,yes,cholesky baseline fold 1 compared with a fresh svd refit on the same fold
+linear_pca,baseline,solver_cholesky_vs_svd_fold1_max_abs_diff_sqrt,6.057376822354854e-13,fold 1 validation rows; tolerance=1.000e-06
+linear_pca,baseline,solver_cholesky_vs_svd_fold1_max_abs_diff_adr,1.2178702490928117e-11,fold 1 validation rows; tolerance=1.000e-06
+linear_pca,baseline,solver_check_passed,yes,cholesky baseline fold 1 compared with a fresh svd refit on the same fold
+linear_vs_linear_pca,baseline,pca_equivalence_max_abs_diff_sqrt,9.237055564881302e-14,train-only OOF; tolerance=1.000e-06
+linear_vs_linear_pca,baseline,pca_equivalence_max_abs_diff_adr,2.0321522242738865e-12,train-only OOF; tolerance=1.000e-06
+linear_vs_linear_pca,baseline,pca_equivalence_passed,yes,ridge with PCA(6) compared with ridge without PCA on the same folds
+linear,tuned,best_alpha,1.7782794100389228,selected by lowest mean validation RMSE (20.361087)
+linear,tuned,best_cv_val_rmse,20.361087122837397,mean validation RMSE over the 5 GroupKFold folds
+linear,tuned,one_se_alpha,56.23413251903491,"diagnostic only; SE=0.407693, threshold=20.768780"
+linear_pca,tuned,best_alpha,1.7782794100389228,selected by lowest mean validation RMSE (20.361087)
+linear_pca,tuned,best_cv_val_rmse,20.3610871228374,mean validation RMSE over the 5 GroupKFold folds
+linear_pca,tuned,one_se_alpha,56.23413251903491,"diagnostic only; SE=0.407693, threshold=20.768780"
+linear_pca,tuned,best_n_components,6.0,"selected from [3, 4, 5, 6]"
+linear_pca,tuned,one_se_alpha_n_components,6.0,n_components fixed at the best configuration for the one-SE diagnostic
