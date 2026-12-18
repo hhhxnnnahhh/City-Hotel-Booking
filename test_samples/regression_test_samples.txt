@@ -1,0 +1,112 @@
+REGRESSION GUI - TEST SAMPLES
+Actual records from the XGBoost held-out test set. Enter the 19 feature values into the GUI. Do NOT enter ADR; use it only to compare with the prediction.
+
+SAMPLE 1
+LeadTime: 0
+total_nights: 1
+Adults: 2
+Children: 0
+Babies: 0
+ArrivalDateYear: 2016
+IsRepeatedGuest: 0
+has_previous_cancellations: 0
+has_company: 0
+arrival_month: 5
+arrival_dow: 0
+Meal: BB
+Country: PRT
+MarketSegment: Groups
+DistributionChannel: TA/TO
+ReservedRoomType: A
+DepositType: No Deposit
+CustomerType: Transient-Party
+Agent: None
+ACTUAL ADR: 140.00
+
+SAMPLE 2
+LeadTime: 181
+total_nights: 2
+Adults: 1
+Children: 0
+Babies: 0
+ArrivalDateYear: 2016
+IsRepeatedGuest: 0
+has_previous_cancellations: 0
+has_company: 0
+arrival_month: 10
+arrival_dow: 1
+Meal: BB
+Country: FRA
+MarketSegment: Offline TA/TO
+DistributionChannel: TA/TO
+ReservedRoomType: A
+DepositType: No Deposit
+CustomerType: Transient-Party
+Agent: 234
+ACTUAL ADR: 120.00
+
+SAMPLE 3
+LeadTime: 518
+total_nights: 3
+Adults: 2
+Children: 0
+Babies: 0
+ArrivalDateYear: 2017
+IsRepeatedGuest: 0
+has_previous_cancellations: 0
+has_company: 0
+arrival_month: 8
+arrival_dow: 5
+Meal: BB
+Country: AUS
+MarketSegment: Groups
+DistributionChannel: TA/TO
+ReservedRoomType: A
+DepositType: No Deposit
+CustomerType: Transient-Party
+Agent: 229
+ACTUAL ADR: 112.67
+
+SAMPLE 4
+LeadTime: 169
+total_nights: 3
+Adults: 2
+Children: 0
+Babies: 0
+ArrivalDateYear: 2017
+IsRepeatedGuest: 0
+has_previous_cancellations: 0
+has_company: 0
+arrival_month: 6
+arrival_dow: 3
+Meal: BB
+Country: PRT
+MarketSegment: Offline TA/TO
+DistributionChannel: TA/TO
+ReservedRoomType: A
+DepositType: Non Refund
+CustomerType: Transient
+Agent: 19
+ACTUAL ADR: 170.00
+
+SAMPLE 5
+LeadTime: 0
+total_nights: 1
+Adults: 2
+Children: 0
+Babies: 0
+ArrivalDateYear: 2016
+IsRepeatedGuest: 0
+has_previous_cancellations: 0
+has_company: 0
+arrival_month: 1
+arrival_dow: 2
+Meal: SC
+Country: MEX
+MarketSegment: Online TA
+DistributionChannel: TA/TO
+ReservedRoomType: A
+DepositType: No Deposit
+CustomerType: Transient
+Agent: 9
+ACTUAL ADR: 75.00

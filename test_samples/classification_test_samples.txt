@@ -1,0 +1,252 @@
+CLASSIFICATION GUI - TEST SAMPLES
+Actual test-set records. Enter the 21 feature values into the GUI. Do NOT enter IsCanceled; use it only to check the prediction.
+
+ACTUAL IsCanceled: 0
+
+Sample 1:
+LeadTime: 65
+ArrivalDateYear: 2017
+arrival_month: 3
+ArrivalDateWeekNumber: 10
+ArrivalDateDayOfMonth: 11
+arrival_dow: 5
+StaysInWeekendNights: 1
+StaysInWeekNights: 1
+Adults: 2
+Children: 0
+Babies: 0
+IsRepeatedGuest: 0
+PreviousCancellations: 0
+PreviousBookingsNotCanceled: 0
+has_agent: 1
+has_company: 0
+Meal: SC
+MarketSegment: Online TA
+DistributionChannel: TA/TO
+ReservedRoomType: A
+CustomerType: Transient
+
+ACTUAL IsCanceled: 0
+
+Sample 2:
+LeadTime: 58
+ArrivalDateYear: 2016
+arrival_month: 4
+ArrivalDateWeekNumber: 18
+ArrivalDateDayOfMonth: 24
+arrival_dow: 6
+StaysInWeekendNights: 2
+StaysInWeekNights: 1
+Adults: 2
+Children: 0
+Babies: 0
+IsRepeatedGuest: 0
+PreviousCancellations: 0
+PreviousBookingsNotCanceled: 0
+has_agent: 1
+has_company: 0
+Meal: BB
+MarketSegment: Online TA
+DistributionChannel: TA/TO
+ReservedRoomType: A
+CustomerType: Transient
+
+ACTUAL IsCanceled: 0
+
+Sample 3:
+LeadTime: 43
+ArrivalDateYear: 2016
+arrival_month: 11
+ArrivalDateWeekNumber: 45
+ArrivalDateDayOfMonth: 1
+arrival_dow: 1
+StaysInWeekendNights: 0
+StaysInWeekNights: 4
+Adults: 1
+Children: 0
+Babies: 0
+IsRepeatedGuest: 0
+PreviousCancellations: 0
+PreviousBookingsNotCanceled: 0
+has_agent: 1
+has_company: 0
+Meal: HB
+MarketSegment: Online TA
+DistributionChannel: TA/TO
+ReservedRoomType: A
+CustomerType: Transient
+
+ACTUAL IsCanceled: 0
+
+Sample 4:
+LeadTime: 58
+ArrivalDateYear: 2017
+arrival_month: 7
+ArrivalDateWeekNumber: 30
+ArrivalDateDayOfMonth: 29
+arrival_dow: 5
+StaysInWeekendNights: 2
+StaysInWeekNights: 2
+Adults: 2
+Children: 2
+Babies: 0
+IsRepeatedGuest: 0
+PreviousCancellations: 0
+PreviousBookingsNotCanceled: 0
+has_agent: 1
+has_company: 0
+Meal: BB
+MarketSegment: Online TA
+DistributionChannel: TA/TO
+ReservedRoomType: F
+CustomerType: Transient
+
+ACTUAL IsCanceled: 0
+
+Sample 5:
+LeadTime: 2
+ArrivalDateYear: 2016
+arrival_month: 3
+ArrivalDateWeekNumber: 12
+ArrivalDateDayOfMonth: 17
+arrival_dow: 3
+StaysInWeekendNights: 0
+StaysInWeekNights: 1
+Adults: 1
+Children: 0
+Babies: 0
+IsRepeatedGuest: 0
+PreviousCancellations: 0
+PreviousBookingsNotCanceled: 1
+has_agent: 0
+has_company: 1
+Meal: BB
+MarketSegment: Corporate
+DistributionChannel: Corporate
+ReservedRoomType: A
+CustomerType: Transient
+
+ACTUAL IsCanceled: 1
+
+Sample 1:
+LeadTime: 101
+ArrivalDateYear: 2016
+arrival_month: 6
+ArrivalDateWeekNumber: 27
+ArrivalDateDayOfMonth: 28
+arrival_dow: 1
+StaysInWeekendNights: 0
+StaysInWeekNights: 3
+Adults: 2
+Children: 2
+Babies: 0
+IsRepeatedGuest: 0
+PreviousCancellations: 0
+PreviousBookingsNotCanceled: 0
+has_agent: 1
+has_company: 0
+Meal: BB
+MarketSegment: Online TA
+DistributionChannel: TA/TO
+ReservedRoomType: F
+CustomerType: Transient
+
+ACTUAL IsCanceled: 1
+
+Sample 2:
+LeadTime: 62
+ArrivalDateYear: 2016
+arrival_month: 3
+ArrivalDateWeekNumber: 11
+ArrivalDateDayOfMonth: 11
+arrival_dow: 4
+StaysInWeekendNights: 1
+StaysInWeekNights: 2
+Adults: 2
+Children: 2
+Babies: 0
+IsRepeatedGuest: 0
+PreviousCancellations: 0
+PreviousBookingsNotCanceled: 0
+has_agent: 1
+has_company: 0
+Meal: BB
+MarketSegment: Online TA
+DistributionChannel: TA/TO
+ReservedRoomType: B
+CustomerType: Transient
+
+ACTUAL IsCanceled: 1
+
+Sample 3:
+LeadTime: 210
+ArrivalDateYear: 2016
+arrival_month: 10
+ArrivalDateWeekNumber: 43
+ArrivalDateDayOfMonth: 19
+arrival_dow: 2
+StaysInWeekendNights: 0
+StaysInWeekNights: 4
+Adults: 2
+Children: 0
+Babies: 0
+IsRepeatedGuest: 0
+PreviousCancellations: 0
+PreviousBookingsNotCanceled: 0
+has_agent: 1
+has_company: 0
+Meal: BB
+MarketSegment: Online TA
+DistributionChannel: TA/TO
+ReservedRoomType: A
+CustomerType: Transient
+
+ACTUAL IsCanceled: 1
+
+Sample 4:
+LeadTime: 62
+ArrivalDateYear: 2016
+arrival_month: 6
+ArrivalDateWeekNumber: 26
+ArrivalDateDayOfMonth: 20
+arrival_dow: 0
+StaysInWeekendNights: 1
+StaysInWeekNights: 1
+Adults: 2
+Children: 0
+Babies: 0
+IsRepeatedGuest: 0
+PreviousCancellations: 0
+PreviousBookingsNotCanceled: 0
+has_agent: 1
+has_company: 0
+Meal: BB
+MarketSegment: Online TA
+DistributionChannel: TA/TO
+ReservedRoomType: A
+CustomerType: Transient
+
+ACTUAL IsCanceled: 1
+
+Sample 5:
+LeadTime: 13
+ArrivalDateYear: 2015
+arrival_month: 12
+ArrivalDateWeekNumber: 53
+ArrivalDateDayOfMonth: 27
+arrival_dow: 6
+StaysInWeekendNights: 2
+StaysInWeekNights: 0
+Adults: 2
+Children: 1
+Babies: 0
+IsRepeatedGuest: 0
+PreviousCancellations: 0
+PreviousBookingsNotCanceled: 0
+has_agent: 1
+has_company: 0
+Meal: BB
+MarketSegment: Direct
+DistributionChannel: Direct
+ReservedRoomType: D
+CustomerType: Transient

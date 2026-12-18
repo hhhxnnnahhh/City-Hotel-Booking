@@ -1,0 +1,109 @@
+CLUSTERING GUI - TEST SAMPLES
+Five actual booking records from H2_clean.csv.
+Enter the values into the Live Booking Clustering form.
+The expected cluster is provided for comparison.
+
+SAMPLE 1
+Lead Time (days): 59
+ADR: 128.0
+Arrival Date: 2017-04-01
+Weekend Nights: 2
+Week Nights: 1
+Adults: 2
+Children: 1
+Days in Waiting List: 0
+Special Requests: 3
+Booking Changes: 0
+Previous Cancellations: 0
+Previous Bookings Not Canceled: 0
+Booking made through an agent: True
+Market Segment: Direct
+Customer Type: Transient
+Deposit Type: No Deposit
+Meal: BB
+Reserved Room Type: A
+EXPECTED CLUSTER: 1
+
+SAMPLE 2
+Lead Time (days): 16
+ADR: 166.0
+Arrival Date: 2016-07-02
+Weekend Nights: 1
+Week Nights: 1
+Adults: 2
+Children: 0
+Days in Waiting List: 0
+Special Requests: 1
+Booking Changes: 0
+Previous Cancellations: 0
+Previous Bookings Not Canceled: 0
+Booking made through an agent: True
+Market Segment: Online TA
+Customer Type: Transient
+Deposit Type: No Deposit
+Meal: BB
+Reserved Room Type: D
+EXPECTED CLUSTER: 1
+
+SAMPLE 3
+Lead Time (days): 18
+ADR: 139.0
+Arrival Date: 2016-11-03
+Weekend Nights: 0
+Week Nights: 3
+Adults: 2
+Children: 0
+Days in Waiting List: 0
+Special Requests: 2
+Booking Changes: 0
+Previous Cancellations: 0
+Previous Bookings Not Canceled: 0
+Booking made through an agent: True
+Market Segment: Online TA
+Customer Type: Transient
+Deposit Type: No Deposit
+Meal: BB
+Reserved Room Type: D
+EXPECTED CLUSTER: 1
+
+SAMPLE 4
+Lead Time (days): 204
+ADR: 76.5
+Arrival Date: 2015-08-05
+Weekend Nights: 0
+Week Nights: 4
+Adults: 2
+Children: 0
+Days in Waiting List: 0
+Special Requests: 3
+Booking Changes: 0
+Previous Cancellations: 0
+Previous Bookings Not Canceled: 0
+Booking made through an agent: True
+Market Segment: Online TA
+Customer Type: Transient-Party
+Deposit Type: No Deposit
+Meal: BB
+Reserved Room Type: A
+EXPECTED CLUSTER: 1
+
+SAMPLE 5
+Lead Time (days): 157
+ADR: 76.5
+Arrival Date: 2015-08-07
+Weekend Nights: 0
+Week Nights: 1
+Adults: 2
+Children: 0
+Days in Waiting List: 0
+Special Requests: 1
+Booking Changes: 0
+Previous Cancellations: 0
+Previous Bookings Not Canceled: 0
+Booking made through an agent: True
+Market Segment: Online TA
+Customer Type: Transient
+Deposit Type: No Deposit
+Meal: BB
+Reserved Room Type: A
+EXPECTED CLUSTER: 1
