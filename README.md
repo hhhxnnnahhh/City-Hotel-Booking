@@ -3,10 +3,6 @@
 **CSE382 – Introduction to Machine Learning** · Ain Shams University, ICHEP
 **Milestone 2 – Final Submission**
 
-| Submission Metadata | |
-|---|---|
-| GitHub Repository URL | [INSERT_GITHUB_URL] |
-| Submitted Commit SHA | [INSERT_COMMIT_SHA] |
 
 ---
 
