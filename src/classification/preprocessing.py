@@ -54,7 +54,7 @@ CATEGORICAL_FEATURES = [
 #   RequiredCarParkingSpaces - may reflect information added or changed later
 #   TotalOfSpecialRequests   - requests may be added or changed after booking
 #   DaysInWaitingList        - a later waiting-list process (can happen after the initial request)
-#   ADR                      - needs a timing audit before deciding if it's known at prediction time
+#   ADR                      - may change as the length of stay or booking details are modified, making its value potentially unstable at prediction time
 #   Country                  - the source paper warns it may not be known until check-in
 #   DepositType              - may be changed after the booking is created (since transactions can occur after initial entry)
 
@@ -67,61 +67,76 @@ def load_data():
     return X, y
 
 
-def  split_data(X, y):
+def split_data(X, y):
     # 80% train, 20% test
     return train_test_split(
         X, y, test_size=TEST_SIZE, stratify=y, random_state=RANDOM_STATE
     )
 
+
 # --- PREPROCESSORS ---
+
 
 # for logistic regression, svm, knn, pca, lda
 def linear_preprocessor():
 
-    numerical_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy="median")),
-        ("scaler", StandardScaler()),
-    ])
+    numerical_pipeline = Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", StandardScaler()),
+        ]
+    )
 
-    categorical_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy="most_frequent")),
-        (
-            "encoder",
-            OneHotEncoder(
-                handle_unknown="infrequent_if_exist",
-                min_frequency=MIN_CATEGORY_FREQ,
+    categorical_pipeline = Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="most_frequent")),
+            (
+                "encoder",
+                OneHotEncoder(
+                    handle_unknown="infrequent_if_exist",
+                    min_frequency=MIN_CATEGORY_FREQ,
+                ),
             ),
-        ),
-    ])
+        ]
+    )
 
-    return ColumnTransformer([
-        ("num", numerical_pipeline, NUMERICAL_FEATURES),
-        ("cat", categorical_pipeline, CATEGORICAL_FEATURES),
-    ])
+    return ColumnTransformer(
+        [
+            ("num", numerical_pipeline, NUMERICAL_FEATURES),
+            ("cat", categorical_pipeline, CATEGORICAL_FEATURES),
+        ]
+    )
 
 
 # for tree models
 def tree_preprocessor():
 
-    numerical_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy="median")),
-    ])
+    numerical_pipeline = Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="median")),
+        ]
+    )
 
-    categorical_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy="most_frequent")),
-        (
-            "encoder",
-            OneHotEncoder(
-                handle_unknown="infrequent_if_exist",
-                min_frequency=MIN_CATEGORY_FREQ,
+    categorical_pipeline = Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="most_frequent")),
+            (
+                "encoder",
+                OneHotEncoder(
+                    handle_unknown="infrequent_if_exist",
+                    min_frequency=MIN_CATEGORY_FREQ,
+                ),
             ),
-        ),
-    ])
+        ]
+    )
 
-    return ColumnTransformer([
-        ("num", numerical_pipeline, NUMERICAL_FEATURES),
-        ("cat", categorical_pipeline, CATEGORICAL_FEATURES),
-    ])
+    return ColumnTransformer(
+        [
+            ("num", numerical_pipeline, NUMERICAL_FEATURES),
+            ("cat", categorical_pipeline, CATEGORICAL_FEATURES),
+        ]
+    )
+
 
 # # only for HistGradientBoosting
 # def tree_categorical_mask(X):
@@ -129,6 +144,7 @@ def tree_preprocessor():
 
 
 # --- DATA PREPARATION ---
+
 
 def prepare_classification_data():
 
