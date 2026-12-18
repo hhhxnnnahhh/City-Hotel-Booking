@@ -1,3 +1,5 @@
+# Command: python -m streamlit run app/Home.py
+
 import streamlit as st
 from pathlib import Path
 import sys

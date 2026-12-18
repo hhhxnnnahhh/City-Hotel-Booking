@@ -36,24 +36,33 @@ from src.classification.preprocessing import (
 
 def pca_preprocessor():
 
-    numerical_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy="median")),
-        ("scaler", StandardScaler()),
-    ])
+    numerical_pipeline = Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", StandardScaler()),
+        ]
+    )
 
-    categorical_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy="most_frequent")),
-        ("encoder", OneHotEncoder(
-            handle_unknown="infrequent_if_exist",
-            min_frequency=MIN_CATEGORY_FREQ,
-            sparse_output=False,
-        )),
-    ])
+    categorical_pipeline = Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="most_frequent")),
+            (
+                "encoder",
+                OneHotEncoder(
+                    handle_unknown="infrequent_if_exist",
+                    min_frequency=MIN_CATEGORY_FREQ,
+                    sparse_output=False,
+                ),
+            ),
+        ]
+    )
 
-    return ColumnTransformer([
-        ("num", numerical_pipeline, NUMERICAL_FEATURES),
-        ("cat", categorical_pipeline, CATEGORICAL_FEATURES),
-    ])
+    return ColumnTransformer(
+        [
+            ("num", numerical_pipeline, NUMERICAL_FEATURES),
+            ("cat", categorical_pipeline, CATEGORICAL_FEATURES),
+        ]
+    )
 
 
 def evaluate_model(name, model, X_train, X_test, y_train, y_test):
@@ -176,44 +185,61 @@ def plot_logistic_regression_training_time(original_results, pca_results):
     )
     plt.close()
 
+
 def main():
 
     X_train, X_test, y_train, y_test = prepare_classification_data()
 
     # Model 1: Original preprocessed features
-    original_model = Pipeline([
-        ("preprocessor", pca_preprocessor()),
-        ("classifier", LogisticRegression(
-            max_iter=1000,
-            random_state=42,
-        )),
-    ])
+    original_model = Pipeline(
+        [
+            ("preprocessor", pca_preprocessor()),
+            (
+                "classifier",
+                LogisticRegression(
+                    max_iter=1000,
+                    random_state=42,
+                ),
+            ),
+        ]
+    )
 
     # Model 2: PCA-transformed features
-    pca_model = Pipeline([
-        ("preprocessor", pca_preprocessor()),
-        ("pca", PCA(n_components=0.95)),
-        ("classifier", LogisticRegression(
-            max_iter=1000,
-            random_state=42,
-        )),
-    ])
+    pca_model = Pipeline(
+        [
+            ("preprocessor", pca_preprocessor()),
+            ("pca", PCA(n_components=0.95)),
+            (
+                "classifier",
+                LogisticRegression(
+                    max_iter=1000,
+                    random_state=42,
+                ),
+            ),
+        ]
+    )
 
     original_results = evaluate_model(
         "Logistic Regression - Original Features",
         original_model,
-        X_train, X_test, y_train, y_test,
+        X_train,
+        X_test,
+        y_train,
+        y_test,
     )
 
     pca_results = evaluate_model(
         "Logistic Regression - PCA Features",
         pca_model,
-        X_train, X_test, y_train, y_test,
+        X_train,
+        X_test,
+        y_train,
+        y_test,
     )
 
     print("\nPCA INFORMATION")
     print("-" * 40)
-    print("Original encoded features: 47")
+    print("Original encoded features:", pca_model.named_steps["pca"].n_features_in_)
     print("Retained components:", pca_model.named_steps["pca"].n_components_)
     print(
         "Explained variance:",
@@ -228,14 +254,16 @@ def main():
 
     import pandas as pd
 
-    comparison = pd.DataFrame([
-        original_results,
-        pca_results,
-    ])
+    comparison = pd.DataFrame(
+        [
+            original_results,
+            pca_results,
+        ]
+    )
 
     print(comparison.to_string(index=False))
-    
-        # Generate comparison visualizations
+
+    # Generate comparison visualizations
     plot_logistic_regression_comparison(
         original_results,
         pca_results,
