@@ -6,3 +6,8 @@ xgboost
 scipy
 joblib
 pytest
+streamlit
+plotly
+optuna
+seaborn
+pyyaml
