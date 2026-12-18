@@ -1,6 +1,6 @@
 # Ridge ADR regression package
 
-This package predicts the City Hotel booking `ADR` (Average Daily Rate) with Ridge regression. It uses the shared feature files in `data/processed/linreg/` and the two saved preprocessing templates in that folder. It does not import from or edit `src/regression/xgb/`; it follows the same general command, logging and table conventions.
+This package predicts the City Hotel booking `ADR` (Average Daily Rate) with Ridge regression. It uses the shared feature files in `data/processed/linreg/` and the two saved preprocessing templates in that folder.
 
 ## Commands
 
