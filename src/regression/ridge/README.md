@@ -12,9 +12,7 @@ This package predicts the City Hotel booking `ADR` (Average Daily Rate) with Rid
 - `report`: regenerate OOF and extended test predictions, tables 10, 11 and 16, and all 12 figures from saved artifacts and tables. No search re-run.
 - `publish`: copy `tables/*.csv` and `figures/*.png` into `docs/regression/ridge/results/`.
 
-Out of scope: no `all` command, no markdown report document, no notebooks or `walkthrough.py`.
-
-The test set is read only in `evaluate` and `report`. `check` reads only the test header with `nrows=0`. The test set is never used for model selection.
+The test set is read only in `evaluate` and `report`. `check` reads only the test header. The test set is never used for model selection.
 
 ## Data and features
 
